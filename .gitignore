@@ -12,3 +12,4 @@ secrets/*
 mobile/build/
 mobile/.dart_tool/
 mobile/push.json
+mobile/build-defines.json

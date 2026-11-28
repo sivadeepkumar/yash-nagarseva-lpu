@@ -19,8 +19,15 @@ from sqlalchemy import text  # noqa: E402
 @pytest.fixture(scope="session")
 def app_client():
     """One fresh, fully migrated database for the whole test run."""
+    import time
     from app.db import engine
     from app.main import app
+    for _ in range(30):  # the test database may still be starting on a busy machine
+        try:
+            with engine.connect():
+                break
+        except Exception:
+            time.sleep(1)
     with engine.begin() as c:
         c.execute(text("DROP SCHEMA public CASCADE"))
         c.execute(text("CREATE SCHEMA public"))

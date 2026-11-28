@@ -246,7 +246,7 @@ Known limits / ideas (ask before starting):
 One app, two modes: **citizen** (verify, report, my complaints, reopen) and **field worker** (token login, my jobs,
 start, resolve with after photo, offline queue). Admin/triage/central stay on the web. Decisions (2026-11-28):
 internal testing only (APK + TestFlight later), app id `com.nagarseva.app`, languages en/hi/te, push built but OFF
-until the user creates a Firebase project, server address set at build (`--dart-define=API_BASE=...`) and editable
+now ON (Firebase project `nagarseva-5952b` on the owner's personal Gmail; app config in git-ignored `mobile/push.json`, server key in git-ignored `secrets/firebase-service-account.json`), server address set at build (`--dart-define=API_BASE=...`) and editable
 in the app. Flutter runs in Docker via `mobile/flutter.sh` (image `ghcr.io/cirruslabs/flutter:stable`); iOS builds
 need Xcode on the Mac (not installed yet).
 

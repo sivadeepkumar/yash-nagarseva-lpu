@@ -112,7 +112,16 @@ build_apk() {
   need_docker
   local ip; ip=$(lan_ip)
   say "Building the Android app for server http://${ip}:8000 (first build can take 30-50 minutes; later ones are faster)"
-  ./mobile/flutter.sh build apk --release --dart-define=API_BASE="http://${ip}:8000"
+  if [[ -f mobile/push.json ]]; then
+    # Firebase settings for push notifications (see mobile/README.md), with this computer's address.
+    sed -E "s#\"API_BASE\": *\"[^\"]*\"#\"API_BASE\": \"http://${ip}:8000\"#" mobile/push.json > mobile/build-defines.json
+    say "Push notifications: on (mobile/push.json found)"
+    ./mobile/flutter.sh build apk --release --dart-define-from-file=build-defines.json
+    rm -f mobile/build-defines.json
+  else
+    warn "Push notifications: off (no mobile/push.json; see mobile/README.md)"
+    ./mobile/flutter.sh build apk --release --dart-define=API_BASE="http://${ip}:8000"
+  fi
   mkdir -p releases
   cp mobile/build/app/outputs/flutter-apk/app-release.apk releases/NagarSeva.apk
   say "APK ready: releases/NagarSeva.apk"

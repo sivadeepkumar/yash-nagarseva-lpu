@@ -43,7 +43,17 @@ The phone must be on the same Wi-Fi as the server. The server address can also b
 4. `flutter build ipa --dart-define=API_BASE=https://your-server` → upload to TestFlight.
    iOS blocks plain `http://`; use HTTPS (or a Cloudflare Tunnel) for iPhone testing.
 
-## Push notifications (off until you set up Firebase)
+## Push notifications (set up: Firebase project `nagarseva-5952b`)
+
+Done on 2026-11-28 with the owner's personal Google account: project **NagarSeva** (`nagarseva-5952b`, free Spark
+plan, Analytics and Gemini off), Android app `com.nagarseva.app` registered, FCM HTTP v1 API enabled.
+- App settings: `mobile/push.json` (git-ignored). `./start_project.sh --apk` uses it automatically.
+- Server key: `secrets/firebase-service-account.json` (git-ignored, never share), `PUSH_ENABLED=true` and
+  `FCM_PROJECT_ID=nagarseva-5952b` in `.env`.
+- To revoke the server key: Google Cloud console → IAM → Service accounts → firebase-adminsdk → Keys.
+- iOS later: add an iOS app (bundle id `com.nagarseva.app`) in the same project and upload an APNs key.
+
+### How to set it up again (another project)
 
 1. Create a free project at https://console.firebase.google.com and add an **Android app** with package
    `com.nagarseva.app` (and an iOS app with bundle id `com.nagarseva.app` when you do iOS).

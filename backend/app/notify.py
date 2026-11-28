@@ -111,7 +111,7 @@ def build_message(token: str, lang: str, complaint_id: str, code: str) -> dict:
         "token": token,
         "notification": {"title": title, "body": complaint_id},
         "data": {"complaint_id": complaint_id, "event": code},
-        "android": {"priority": "high", "notification": {"channel_id": "updates"}},
+        "android": {"priority": "high"},
         "apns": {"payload": {"aps": {"sound": "default"}}},
     }}
 
