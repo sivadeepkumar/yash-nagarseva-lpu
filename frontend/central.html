@@ -3,18 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NagarSeva · Central dashboard</title>
+  <title>CivicAI · Central dashboard</title>
   <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body class="wide">
 <header class="top">
-  <div class="brand">Nagar<span>Seva</span></div>
+  <a class="brand" href="/staff" aria-label="CivicAI staff portal"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span><span class="tag">Staff</span></a>
   <div class="desk" id="desk"></div>
   <nav><a href="/admin">Browse complaints</a><a href="#" id="logout">Log out</a></nav>
 </header>
 <main>
-  <h1>City overview</h1>
+  <p class="eyebrow">Central dashboard</p>
+  <h1>City <em>overview</em></h1>
   <p class="lead">All departments, live. Updates every minute. <span id="stamp" class="muted"></span></p>
   <div class="kpis" id="tiles"></div>
   <div class="kpis" id="tiles2"></div>
@@ -22,27 +25,27 @@
 
   <div class="two">
     <section class="card">
-      <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Open complaints by department</h2>
+      <h2 class="sec-title">Open complaints by department</h2>
       <p class="hint" style="margin:0 0 12px">Each bar is a department's open complaints, split into on time and overdue.</p>
       <div class="chart-legend"><span><i style="background:#2E6DB4"></i>On time</span><span><i style="background:#B2472A"></i>Overdue</span></div>
       <div id="deptChart"></div>
       <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Show as table</summary><div id="deptTable"></div></details>
     </section>
     <section class="card">
-      <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Complaints by problem type</h2>
+      <h2 class="sec-title">Complaints by problem type</h2>
       <p class="hint" style="margin:0 0 12px">All complaints so far (linked duplicate reports not counted).</p>
       <div id="catChart"></div>
     </section>
   </div>
 
   <section class="card">
-    <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Hotspots: where open complaints cluster</h2>
+    <h2 class="sec-title">Hotspots: where open complaints cluster</h2>
     <p class="hint" style="margin:0 0 12px">Each circle groups open complaints within about 300 m. Bigger circle, more complaints. Tap a circle for details.</p>
     <div id="hotMap"></div>
   </section>
 
   <section class="card">
-    <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Transfer requests waiting</h2>
+    <h2 class="sec-title">Transfer requests waiting</h2>
     <p class="hint" style="margin:0 0 12px">A department says a complaint belongs to another department. Approve to move it.</p>
     <div id="transfers"></div>
   </section>
@@ -108,7 +111,7 @@
     const max = Math.max(...spots.map(s => s.count));
     spots.forEach(s => {
       L.circleMarker([s.lat, s.lng], { radius: 8 + 22 * Math.sqrt(s.count / max), color: "#fff", weight: 2,
-        fillColor: "#C2603E", fillOpacity: .75 })
+        fillColor: "#F2683A", fillOpacity: .75 })
         .bindPopup(`<b>${s.count} open complaint${s.count > 1 ? "s" : ""}</b><br>Mostly: ${E(s.top_category_label)}<br>${s.reporters} citizens reported`)
         .addTo(layer);
     });

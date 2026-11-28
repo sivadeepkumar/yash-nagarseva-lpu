@@ -1,0 +1,10 @@
+.git
+images
+mobile
+releases
+data
+secrets
+web/node_modules
+frontend/landing
+**/__pycache__
+**/.DS_Store

@@ -10,5 +10,7 @@ images/*
 secrets/*
 !secrets/README.txt
 mobile/build/
+frontend/landing/
+web/node_modules/
 mobile/.dart_tool/
 mobile/push.json

@@ -1,3 +1,11 @@
+# --- landing page (React + Three.js), built into /web/dist ---
+FROM node:22-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web ./
+RUN npx vite build --outDir /web/dist --emptyOutDir
+
 FROM python:3.12-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
@@ -8,6 +16,7 @@ RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 
 COPY backend /app/backend
 COPY frontend /app/frontend
+COPY --from=web /web/dist /app/frontend/landing
 COPY scripts /app/scripts
 
 ENV IMAGES_DIR=/app/images FRONTEND_DIR=/app/frontend

@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NagarSeva · My complaints</title>
+  <title>CivicAI · My complaints</title>
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand">Nagar<span>Seva</span></div>
-  <nav><a href="/report">Report a problem</a><a href="#" onclick="NS.logout()">Log out</a></nav>
+  <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
+  <nav><a href="/report" class="cta">Report a problem</a><a href="#" onclick="NS.logout()">Log out</a></nav>
 </header>
 <main>
-  <h1>My complaints</h1>
+  <p class="eyebrow">Your complaints</p>
+  <h1>My <em>complaints</em></h1>
   <p class="lead">Tap a complaint to see what is happening with it.</p>
   <div id="msg" class="alert hidden"></div>
   <div id="list"></div>

@@ -398,7 +398,7 @@ def test_notifications_unread_count(client, garbage):
 
 
 def test_pages_served(client):
-    for p in ("/", "/report", "/track", "/staff", "/admin", "/central"):
+    for p in ("/", "/verify", "/report", "/track", "/staff", "/admin", "/central"):
         assert client.get(p).status_code == 200, p
     assert client.get("/api/health").json()["ok"]
 

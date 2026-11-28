@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import "@fontsource-variable/sora";
+@import "@fontsource/instrument-serif/400-italic.css";
+
+/*
+  CivicAI palette: "Morning Ward".
+  Pulled from the logo (cobalt pin, teal swoosh, leaf) and set on a cool, paper-like ground.
+  Each colour has one job; the three status colours are the Report → Track → Resolve story.
+*/
+@theme {
+  --color-paper: #F4F6F1;      /* page ground: cool limestone */
+  --color-chalk: #FBFCFA;      /* raised surfaces */
+  --color-mist: #E3E9E6;       /* hairlines, dividers */
+  --color-haze: #CFD8D6;       /* stronger lines */
+  --color-ink: #0B1733;        /* text, wordmark navy */
+  --color-slate: #4A5670;      /* secondary text */
+  --color-fog: #7D879B;        /* tertiary text */
+
+  --color-cobalt: #1B4DDB;     /* primary actions, "tracking" */
+  --color-cobalt-deep: #0E2E91;
+  --color-sky: #4DA8F0;        /* light accent from the pin glow */
+  --color-teal: #0E9F87;       /* AI, routing */
+  --color-leaf: #5DB33A;       /* "resolved" */
+  --color-ember: #F2683A;      /* "reported": the only warm colour, used sparingly */
+  --color-ember-soft: #FDE7DC;
+  --color-cobalt-soft: #E2EAFC;
+  --color-leaf-soft: #E4F3DC;
+  --color-teal-soft: #DDF2EE;
+
+  --font-sans: "Sora Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@layer base {
+  html { background: var(--color-paper); color: var(--color-ink); -webkit-font-smoothing: antialiased; }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  body { font-family: var(--font-sans); font-feature-settings: "ss01"; }
+  ::selection { background: var(--color-cobalt); color: white; }
+  :focus-visible { outline: 2px solid var(--color-cobalt); outline-offset: 3px; border-radius: 8px; }
+}
+
+@utility dawn-text {
+  background: linear-gradient(100deg, var(--color-cobalt) 0%, var(--color-sky) 45%, var(--color-teal) 75%, var(--color-leaf) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+
+@utility outline-num {
+  color: transparent;
+  -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-ink) 16%, transparent);
+}
+
+@utility grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.04 0 0 0 0 0.09 0 0 0 0 0.2 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@utility hairline-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 6%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes flow { to { stroke-dashoffset: -40; } }
+@keyframes ping-soft { 0% { transform: scale(.6); opacity: .7 } 100% { transform: scale(2.2); opacity: 0 } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

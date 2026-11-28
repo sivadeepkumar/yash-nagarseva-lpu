@@ -32,8 +32,14 @@ The work is split into 3 phases:
   `0001_baseline` = schema before Phase 3, `0002_phase3`. A test checks models == migrations.
 - **Staff auth:** argon2 password hashes, httpOnly SameSite=Strict cookie `ns_staff` (only its SHA-256 is stored),
   writes need header `X-Requested-With: nagarseva`. Lockout after 5 wrong passwords (15 min).
-- **Frontend:** plain HTML + CSS + vanilla JS in `frontend/`, served by FastAPI. **No build step, no framework.**
+- **Frontend (app pages):** plain HTML + CSS + vanilla JS in `frontend/`, served by FastAPI. No build step.
   Leaflet 1.9.4 is vendored in `frontend/assets/leaflet/` (map tiles from OpenStreetMap).
+- **Landing page (`/`), brand "CivicAI by NagarSeva":** React 19 + TypeScript + Vite + Tailwind CSS 4 + React Three Fiber
+  (three.js, drei) + motion + Lenis + lucide-react, in `web/` (decided with the user 2026-11-29). `npm run build` writes to
+  `frontend/landing/` (git-ignored); the Dockerfile's `web` stage builds it into the image. Dev: `cd web && npm run dev`
+  (port 5173, proxies the API and app pages to :8000). The 3D city is procedural (`web/src/scene/CityScene.tsx`); no
+  downloaded models. Landing copy must match real behaviour (`web/src/lib/content.ts` mirrors `departments.py`).
+  If `frontend/landing/` is missing, `/` falls back to the verify page.
 - **Run:** Docker Compose (`db` = postgis/postgis:16-3.4, `minio`, `api` = backend/Dockerfile target `app`). Port 8000.
   **Everything runs in Docker only, tests included** (user's requirement).
 
@@ -79,7 +85,8 @@ nagarseva/
 │       ├── helpers.py            # Citizen, staff(), act(), resolve(), new_spot() ...
 │       ├── test_flow.py, test_ai.py, test_phase3.py
 └── frontend/
-    ├── index.html, report.html, track.html          # citizen
+    ├── verify.html, report.html, track.html         # citizen (verify was index.html, now at /verify)
+    ├── landing/                                     # build output of web/ (git-ignored)
     ├── staff-login.html, admin.html, central.html   # staff
     └── assets/{style.css, app.js (citizen), staff.js, admin.js, leaflet/}
 ```
@@ -194,7 +201,7 @@ Staff (cookie from `POST /api/staff/login {username,password}`; writes need `X-R
 Integrations (header `X-Department-Key`, keys from `DEPARTMENT_API_KEYS`): unchanged, `GET /api/departments`,
 `/api/departments/{CODE}/notifications`, `/complaints`, `/complaints/{id}/images/{image_id}`.
 
-Pages: `/`, `/report`, `/track`, `/staff`, `/admin`, `/central`. Health: `GET /api/health`.
+Pages: `/` (landing), `/verify`, `/report`, `/track`, `/staff`, `/admin`, `/central`. Health: `GET /api/health`.
 
 ## 8. Settings (.env)
 
@@ -208,23 +215,20 @@ docker-compose sets `DATABASE_URL`, `STORAGE_BACKEND=s3`, `S3_ENDPOINT=minio:900
 
 ## 9. Design and UI style
 
-Warm, "human-made" palette. No purple gradients, no generic AI look. Mobile-first.
+**Landing page (CivicAI, `web/`)** and the app pages use the "Morning Ward" palette from the logo, defined in `web/src/index.css` (`@theme`):
+paper `#F4F6F1`, chalk `#FBFCFA`, ink `#0B1733`, slate `#4A5670`, cobalt `#1B4DDB`, sky `#4DA8F0`, teal `#0E9F87`,
+leaf `#5DB33A`, ember `#F2683A`. Status story: ember = Reported, cobalt = In progress, leaf = Resolved. Type: Sora
+(variable) + Instrument Serif italic for accent words. Logo files in `web/public/brand/`.
 
-| Name | Hex | Use |
-|---|---|---|
-| forest | `#1F3D36` | header, dark buttons, headings |
-| terra | `#C2603E` | primary buttons, step 1, HIGH severity |
-| mustard | `#D9A23A` | accents, step 2 |
-| sage | `#5E8C6A` | success, step 3 |
-| blue | `#3E6E8E` | LOW severity, links |
-| clay | `#F1E4D8` | soft panels |
-| paper | `#FAF7F2` | page background |
-| ink | `#2A2A2A` | text |
-| red | `#B2472A` | errors, CRITICAL |
-
-Charts (central dashboard): on time `#2E6DB4`, overdue `#B2472A` (validated for colour-blind separation; always
-labelled, never colour alone). Headings use Cambria/Georgia serif; body is system sans-serif. Reuse `frontend/assets/style.css` classes
-(`card, step-label, num, btn, alert, badge, sev, result-grid, pre.json`). Simple plain-English copy for citizens.
+**App pages (`frontend/`)** use the same palette and fonts (restyled 2026-11-29). `frontend/assets/style.css` defines the
+tokens; the old variable names (`--forest`, `--terra`, `--line`, `--paper`, ...) are kept as aliases so inline styles in
+pages and scripts follow the new palette. Fonts are self-hosted in `frontend/assets/fonts/` (OFL licences included), the
+logo in `frontend/assets/brand/`. Every page uses the same header (`<a class="brand">` with the logo mark; staff pages
+add `<span class="tag">Staff</span>` and link to `/staff`). Keep the existing class names (`card, step-label, num, btn,
+alert, badge, sev, chip, status, kpi, tabs, panel, timeline, result-grid, pre.json`): the JS builds markup with them.
+Headings: `.eyebrow` above `h1`, `<em>` inside `h1` for the serif accent word, `.sec-title` for card headings.
+Severity and status always show their text, never colour alone. Charts (central dashboard) keep the colour-blind-checked
+pair: on time `#2E6DB4`, overdue `#B2472A`. Simple plain-English copy for citizens.
 
 ## 10. Status and next steps
 

@@ -3,17 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NagarSeva · Report a problem</title>
+  <title>CivicAI · Report a problem</title>
   <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand">Nagar<span>Seva</span></div>
+  <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
   <nav><a href="/track">My complaints</a><a href="#" onclick="NS.logout()">Log out</a></nav>
 </header>
 <main>
-  <h1>Report a problem</h1>
+  <p class="eyebrow">New complaint</p>
+  <h1>Report a <em>problem</em></h1>
   <p class="lead" style="margin-bottom:10px">Three things. Our AI works out which department should fix it.</p>
   <p style="margin:0 0 20px"><span class="badge" id="who">Verified ✓</span></p>
 
@@ -138,7 +141,7 @@
       showResult(r);
     } catch (err) {
       NS.show(msg, err.message);
-      if (err.status === 401) setTimeout(() => location.href = "/", 1200);
+      if (err.status === 401) setTimeout(() => location.href = "/verify", 1200);
     } finally { btn.disabled = false; btn.textContent = "Submit complaint"; }
   };
 
