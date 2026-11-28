@@ -1,0 +1,14 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+images/*
+!images/.gitkeep
+.playwright-mcp/
+.env.*
+!.env.example
+secrets/*
+!secrets/README.txt
+mobile/build/
+mobile/.dart_tool/
+mobile/push.json

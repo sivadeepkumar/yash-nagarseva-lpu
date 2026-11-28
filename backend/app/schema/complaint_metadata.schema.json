@@ -1,0 +1,562 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.gov.in/schemas/complaint-metadata.json",
+  "title": "Citizen Complaint Metadata (DG-01)",
+  "type": "object",
+  "required": [
+    "complaint_id",
+    "created_at",
+    "citizen",
+    "complaint",
+    "classification",
+    "location",
+    "images",
+    "duplicate",
+    "routing",
+    "status"
+  ],
+  "properties": {
+    "complaint_id": {
+      "type": "string",
+      "pattern": "^GRV-\\d{4}-\\d{2}-\\d{6}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "citizen": {
+      "description": "Phase 1 result. Full Aadhaar number is NEVER stored here; it lives only in the Aadhaar Data Vault.",
+      "type": "object",
+      "required": [
+        "citizen_ref",
+        "mobile_otp_verified",
+        "aadhaar_verified"
+      ],
+      "properties": {
+        "citizen_ref": {
+          "type": "string"
+        },
+        "mobile_masked": {
+          "type": "string"
+        },
+        "mobile_otp_verified": {
+          "type": "boolean"
+        },
+        "aadhaar_verified": {
+          "type": "boolean"
+        },
+        "aadhaar_vault_token": {
+          "type": "string",
+          "description": "Reference token issued by the Aadhaar Data Vault"
+        }
+      }
+    },
+    "complaint": {
+      "type": "object",
+      "required": [
+        "description"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "description": "Citizen's own words (context)"
+        },
+        "language": {
+          "type": "string"
+        },
+        "ai_summary": {
+          "type": "string"
+        }
+      }
+    },
+    "classification": {
+      "type": "object",
+      "required": [
+        "category",
+        "department",
+        "severity",
+        "confidence"
+      ],
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "pothole_road_damage",
+            "garbage_pile",
+            "dead_animal",
+            "blocked_drain",
+            "sewage_overflow",
+            "waterlogging",
+            "streetlight_fault",
+            "open_wire",
+            "no_water",
+            "pipe_leak",
+            "dirty_water",
+            "unclear"
+          ]
+        },
+        "department": {
+          "type": "string",
+          "enum": [
+            "ROADS",
+            "SANITATION",
+            "DRAINAGE",
+            "ELECTRICAL",
+            "WATER_SUPPLY",
+            "TRIAGE"
+          ]
+        },
+        "department_name": {
+          "type": "string"
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH",
+            "CRITICAL"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "text_model": {
+          "type": "string"
+        },
+        "image_model": {
+          "type": "string"
+        },
+        "ai_source": {
+          "type": "string",
+          "enum": [
+            "groq",
+            "keyword_fallback"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity_reason": {
+          "type": "string"
+        },
+        "danger_signals": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visible_objects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "accuracy_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ward": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "landmark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "image_id",
+          "image_uri"
+        ],
+        "properties": {
+          "image_id": {
+            "type": "string"
+          },
+          "image_uri": {
+            "type": "string",
+            "description": "Private storage URI: s3://grievance-images/YYYY/MM/IMG-....jpg (MinIO) or images/YYYY/MM/IMG-....jpg (local folder)"
+          },
+          "captured_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "perceptual_hash": {
+            "type": "string"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "exif_gps": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "app_capture": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Reported by the mobile app at capture time (not proven): source camera|gallery, latitude, longitude, accuracy_m, taken_at",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "camera",
+                  "gallery"
+                ]
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "accuracy_m": {
+                "type": "number"
+              },
+              "taken_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ai_flags": {
+      "type": "object",
+      "properties": {
+        "is_civic_issue": {
+          "type": "boolean"
+        },
+        "reused_photo": {
+          "type": "boolean"
+        },
+        "looks_like_screenshot": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "photo_matches_text": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "too_blurry": {
+          "type": "boolean"
+        },
+        "too_dark": {
+          "type": "boolean"
+        },
+        "exif_gps_distance_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Distance from the pin to where the photo was taken (EXIF GPS, else app-reported capture position)"
+        },
+        "legitimacy_level": {
+          "type": "string",
+          "enum": [
+            "GREEN",
+            "AMBER",
+            "RED"
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "in_app_camera": {
+          "type": "boolean",
+          "description": "Every photo was taken with the app's camera (not picked from the gallery)"
+        }
+      }
+    },
+    "duplicate": {
+      "description": "Duplicate = same category AND within 100 m AND original still open",
+      "type": "object",
+      "required": [
+        "is_duplicate"
+      ],
+      "properties": {
+        "is_duplicate": {
+          "type": "boolean"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "master_complaint_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "distance_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reporter_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "same_citizen": {
+          "type": "boolean"
+        },
+        "linked_by": {
+          "type": "string",
+          "description": "Staff user who linked it by hand"
+        }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "required": [
+        "department",
+        "routing_status"
+      ],
+      "properties": {
+        "department": {
+          "type": "string"
+        },
+        "routing_status": {
+          "type": "string",
+          "enum": [
+            "AUTO_ASSIGNED",
+            "NEEDS_TRIAGE",
+            "LINKED_DUPLICATE",
+            "MANUALLY_ASSIGNED",
+            "TRANSFERRED"
+          ]
+        },
+        "admin_notified": {
+          "type": "boolean"
+        },
+        "admin_notified_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "routing_reason": {
+          "type": "string"
+        },
+        "recommended_department": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "description": "Current problem category (the AI's, or the triage officer's correction)"
+        },
+        "assigned_by": {
+          "type": "string",
+          "description": "Triage officer who chose the department"
+        },
+        "assigned_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "transfer": {
+          "type": "object",
+          "description": "Last approved transfer between departments",
+          "properties": {
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "requested_by": {
+              "type": "string"
+            },
+            "approved_by": {
+              "type": "string"
+            },
+            "approved_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "REGISTERED",
+        "UNDER_REVIEW",
+        "ASSIGNED",
+        "IN_PROGRESS",
+        "RESOLVED",
+        "REJECTED",
+        "REOPENED",
+        "CLOSED"
+      ]
+    },
+    "review": {
+      "description": "Filled in Phase 3 by the department (verdict, worker, after photo, resolution) and by a citizen reopening",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "reviewed_by": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "GENUINE",
+            "NOT_GENUINE",
+            "DUPLICATE"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "assigned_worker": {
+          "type": "string"
+        },
+        "after_image_uri": {
+          "type": "string"
+        },
+        "resolution_note": {
+          "type": "string"
+        },
+        "resolved_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "assigned_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "started_by": {
+          "type": "string"
+        },
+        "after_image_id": {
+          "type": "string"
+        },
+        "resolved_by": {
+          "type": "string"
+        },
+        "after_photo_notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reopened_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reopen_reason": {
+          "type": "string"
+        },
+        "reopened_by": {
+          "type": "string"
+        },
+        "reopen_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "follows_master": {
+          "type": "string",
+          "description": "For a linked duplicate: the complaint whose review it copies"
+        }
+      }
+    },
+    "sla": {
+      "type": "object",
+      "description": "Fix-by time. Hours per severity come from SLA_HOURS.",
+      "properties": {
+        "hours": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "deadline": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

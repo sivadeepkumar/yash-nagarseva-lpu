@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: nagarseva
+      POSTGRES_USER: nagarseva
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-nagarseva}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nagarseva -d nagarseva"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Private photo storage (S3-compatible). Photos live in ./images on the server.
+  # Official MinIO images are no longer published; this is Chainguard's build of MinIO.
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+    volumes:
+      - ./images:/data
+    ports:
+      - "127.0.0.1:9001:9001"       # MinIO web console, this computer only
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: app
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://nagarseva:${DB_PASSWORD:-nagarseva}@db:5432/nagarseva
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT: minio:9000
+    volumes:
+      - ./secrets:/app/secrets:ro   # Firebase service-account file for push (optional)
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  dbdata:

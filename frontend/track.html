@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NagarSeva · My complaints</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Nagar<span>Seva</span></div>
+  <nav><a href="/report">Report a problem</a><a href="#" onclick="NS.logout()">Log out</a></nav>
+</header>
+<main>
+  <h1>My complaints</h1>
+  <p class="lead">Tap a complaint to see what is happening with it.</p>
+  <div id="msg" class="alert hidden"></div>
+  <div id="list"></div>
+</main>
+<script src="/assets/app.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const E = NS.esc;
+  const auth = () => ({ Authorization: "Bearer " + NS.getToken() });
+
+  async function photo(cid, iid, alt) {
+    const res = await fetch(`/api/complaints/${encodeURIComponent(cid)}/images/${encodeURIComponent(iid)}`, { headers: auth() });
+    if (!res.ok) return null;
+    const img = document.createElement("img"); img.src = URL.createObjectURL(await res.blob()); img.alt = alt;
+    return img;
+  }
+
+  function cardHtml(r) {
+    const c = r.classification;
+    const done = ["RESOLVED", "CLOSED"].includes(r.status);
+    return `
+      <div class="list-item">
+        <div>
+          <h3>${E(NS.CATEGORY_LABELS[r.routing?.category || c.category] || c.category)} <span class="sev ${E(c.severity)}">${E(c.severity)}</span></h3>
+          <div class="hint">${E(r.complaint_id)} · ${new Date(r.created_at).toLocaleString()} · ${E(r.current_department_name)}</div>
+        </div>
+        <span class="status ${E(r.status)}">${E(NS.STATUS_LABELS[r.status] || r.status)}</span>
+      </div>
+      <div class="detail hidden" style="margin-top:14px">
+        ${r.duplicate.is_duplicate ? `<div class="alert demo">Same problem reported earlier as <b>${E(r.duplicate.master_complaint_id)}</b>. You get the same updates.</div>` : ""}
+        ${r.rejection_reason ? `<div class="alert err"><b>Not accepted.</b> Reason: ${E(r.rejection_reason)}</div>` : ""}
+        ${done && r.resolution_note ? `<div class="alert ok"><b>Fixed.</b> ${E(r.resolution_note)}</div>` : ""}
+        <p style="margin:0 0 8px">${E(r.complaint.description)}</p>
+        <div class="previews" data-before></div>
+        ${r.after_images.length ? `<p class="hint" style="margin-top:12px"><b>After the fix:</b></p><div class="previews" data-after></div>` : ""}
+        <p class="hint" style="margin:16px 0 8px"><b>What has happened</b></p>
+        <ul class="timeline">${r.timeline.map(t => `<li><b>${E(t.label)}</b><small>${new Date(t.at).toLocaleString()}</small>${E(t.note || "")}</li>`).join("")}</ul>
+        ${r.can_reopen ? `
+          <div class="card" style="background:var(--paper);box-shadow:none;margin:14px 0 0;padding:14px">
+            <b>Not fixed?</b> You can reopen this until ${new Date(r.reopen_until).toLocaleDateString()}.
+            <textarea data-reason placeholder="What is still wrong?" style="min-height:70px;margin-top:8px"></textarea>
+            <button class="small" data-reopen style="margin-top:8px">Reopen complaint</button>
+          </div>` : ""}
+        <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Metadata JSON</summary><pre class="json">${E(JSON.stringify(r, null, 2))}</pre></details>
+      </div>`;
+  }
+
+  function render(card, r) {
+    card.innerHTML = cardHtml(r);
+    const det = card.querySelector(".detail");
+    card.querySelector(".list-item").onclick = async () => {
+      det.classList.toggle("hidden");
+      if (det.classList.contains("hidden") || det.dataset.loaded) return;
+      det.dataset.loaded = "1";
+      for (const im of r.images) { const i = await photo(r.complaint_id, im.image_id, "complaint photo"); if (i) det.querySelector("[data-before]").append(i); }
+      for (const im of r.after_images) { const i = await photo(im.complaint_id, im.image_id, "photo after the fix"); if (i) det.querySelector("[data-after]").append(i); }
+    };
+    const btn = card.querySelector("[data-reopen]");
+    if (btn) btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        const updated = await NS.api(`/api/complaints/${encodeURIComponent(r.complaint_id)}/reopen`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: card.querySelector("[data-reason]").value }),
+        });
+        NS.show($("msg"), "Reopened. The department has been told.", "ok");
+        render(card, updated);
+        card.querySelector(".list-item").click();
+      } catch (e) { NS.show($("msg"), e.message); btn.disabled = false; }
+    };
+  }
+
+  (async () => {
+    if (!(await NS.requireLogin())) return;
+    try {
+      const rows = await NS.api("/api/complaints");
+      if (!rows.length) {
+        $("list").innerHTML = `<div class="card">No complaints yet. <a href="/report">Report a problem</a>.</div>`;
+        return;
+      }
+      for (const r of rows) { const card = document.createElement("div"); card.className = "card"; render(card, r); $("list").append(card); }
+      const open = new URLSearchParams(location.search).get("id");
+      if (open) [...$("list").children].find(c => c.innerHTML.includes(open))?.querySelector(".list-item").click();
+    } catch (e) { NS.show($("msg"), e.message); }
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NagarSeva · Central dashboard</title>
+  <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="wide">
+<header class="top">
+  <div class="brand">Nagar<span>Seva</span></div>
+  <div class="desk" id="desk"></div>
+  <nav><a href="/admin">Browse complaints</a><a href="#" id="logout">Log out</a></nav>
+</header>
+<main>
+  <h1>City overview</h1>
+  <p class="lead">All departments, live. Updates every minute. <span id="stamp" class="muted"></span></p>
+  <div class="kpis" id="tiles"></div>
+  <div class="kpis" id="tiles2"></div>
+  <div id="msg" class="alert hidden"></div>
+
+  <div class="two">
+    <section class="card">
+      <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Open complaints by department</h2>
+      <p class="hint" style="margin:0 0 12px">Each bar is a department's open complaints, split into on time and overdue.</p>
+      <div class="chart-legend"><span><i style="background:#2E6DB4"></i>On time</span><span><i style="background:#B2472A"></i>Overdue</span></div>
+      <div id="deptChart"></div>
+      <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Show as table</summary><div id="deptTable"></div></details>
+    </section>
+    <section class="card">
+      <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Complaints by problem type</h2>
+      <p class="hint" style="margin:0 0 12px">All complaints so far (linked duplicate reports not counted).</p>
+      <div id="catChart"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Hotspots: where open complaints cluster</h2>
+    <p class="hint" style="margin:0 0 12px">Each circle groups open complaints within about 300 m. Bigger circle, more complaints. Tap a circle for details.</p>
+    <div id="hotMap"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="font-family:Cambria,Georgia,serif;color:var(--forest);margin:0 0 4px;font-size:20px">Transfer requests waiting</h2>
+    <p class="hint" style="margin:0 0 12px">A department says a complaint belongs to another department. Approve to move it.</p>
+    <div id="transfers"></div>
+  </section>
+</main>
+<div class="tip hidden" id="tip"></div>
+<script src="/assets/leaflet/leaflet.js"></script>
+<script src="/assets/staff.js"></script>
+<script>
+  const $ = id => document.getElementById(id), E = ST.esc;
+  const ON_TIME = "#2E6DB4", OVERDUE = "#B2472A";
+  let map, layer;
+
+  function tip(e, html) {
+    const t = $("tip"); if (!html) return t.classList.add("hidden");
+    t.innerHTML = html; t.classList.remove("hidden");
+    t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = (e.clientY + 14) + "px";
+  }
+  function bindTips(root) {
+    root.querySelectorAll("[data-tip]").forEach(el => {
+      el.onmousemove = e => tip(e, el.dataset.tip); el.onmouseleave = e => tip(e, null);
+    });
+  }
+
+  function tiles(id, list) {
+    $(id).innerHTML = list.map(([l, v]) => `<div class="kpi"><small>${E(l)}</small><b>${E(v)}</b></div>`).join("");
+  }
+
+  function deptChart(rows) {
+    rows = rows.filter(r => r.open || r.resolved).sort((a, b) => b.open - a.open);
+    const max = Math.max(1, ...rows.map(r => r.open));
+    $("deptChart").innerHTML = rows.map(r => {
+      const onTime = r.open - r.overdue;
+      const tipHtml = `<b>${E(r.name)}</b><br>Open: ${r.open} · Overdue: ${r.overdue}<br>Resolved: ${r.resolved}` +
+        (r.avg_fix_hours != null ? ` · Avg fix: ${r.avg_fix_hours} h` : "");
+      return `<div class="hbar" data-tip="${E(tipHtml)}">
+        <span>${E(r.name)}</span>
+        <span class="track">${onTime ? `<span class="seg" style="width:${onTime / max * 100}%;background:${ON_TIME}"></span>` : ""}${r.overdue
+          ? `<span class="seg" style="width:${r.overdue / max * 100}%;background:${OVERDUE}"></span>` : ""}</span>
+        <span class="val">${r.open}${r.overdue ? ` <span class="late" style="font-size:12.5px">(${r.overdue} late)</span>` : ""}</span></div>`;
+    }).join("") || `<p class="muted">No complaints yet.</p>`;
+    $("deptTable").innerHTML = `<table class="grid" style="margin-top:8px"><thead><tr><th>Department</th><th>Open</th><th>Overdue</th>
+      <th>Resolved</th><th>Avg fix (h)</th></tr></thead><tbody>${rows.map(r => `<tr><td>${E(r.name)}</td><td>${r.open}</td>
+      <td>${r.overdue}</td><td>${r.resolved}</td><td>${r.avg_fix_hours ?? "—"}</td></tr>`).join("")}</tbody></table>`;
+    bindTips($("deptChart"));
+  }
+
+  function catChart(rows) {
+    const max = Math.max(1, ...rows.map(r => r.count));
+    $("catChart").innerHTML = rows.slice(0, 10).map(r => `<div class="hbar" data-tip="<b>${E(r.label)}</b><br>${r.count} complaints">
+      <span>${E(r.label)}</span><span class="track"><span class="seg" style="width:${r.count / max * 100}%;background:${ON_TIME}"></span></span>
+      <span class="val">${r.count}</span></div>`).join("") || `<p class="muted">No complaints yet.</p>`;
+    bindTips($("catChart"));
+  }
+
+  function hotMap(spots) {
+    if (!map) {
+      map = L.map("hotMap").setView([17.44, 78.35], 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    }
+    if (layer) layer.remove();
+    layer = L.layerGroup().addTo(map);
+    if (!spots.length) return;
+    const max = Math.max(...spots.map(s => s.count));
+    spots.forEach(s => {
+      L.circleMarker([s.lat, s.lng], { radius: 8 + 22 * Math.sqrt(s.count / max), color: "#fff", weight: 2,
+        fillColor: "#C2603E", fillOpacity: .75 })
+        .bindPopup(`<b>${s.count} open complaint${s.count > 1 ? "s" : ""}</b><br>Mostly: ${E(s.top_category_label)}<br>${s.reporters} citizens reported`)
+        .addTo(layer);
+    });
+    if (!map._fitted) { map.fitBounds(spots.map(s => [s.lat, s.lng]), { padding: [30, 30], maxZoom: 15 }); map._fitted = true; }
+  }
+
+  function transfers(rows) {
+    $("transfers").innerHTML = rows.length ? rows.map(t => `<div class="mini-list" data-tid="${t.id}" style="border-top:1px solid var(--line);padding:10px 0">
+        <div><b>${E(t.complaint_id)}</b> · ${E(t.category_label || "")} · ${E(t.from_name)} → <b>${E(t.to_name)}</b>
+        <span class="muted">· ${E(t.requested_by)} · ${ST.when(t.created_at)}</span></div>
+        <p style="margin:6px 0">“${E(t.reason)}”</p>
+        <div class="row"><input type="text" data-note placeholder="Note (optional)" maxlength="300">
+          <button class="ok small" data-approve style="flex:0 0 auto">Approve</button>
+          <button class="warn small" data-deny style="flex:0 0 auto">Deny</button>
+          <a class="btn small ghost" style="flex:0 0 auto;background:#fff;color:var(--forest);border:1px solid var(--line)" href="/admin?tab=transfers&open=${encodeURIComponent(t.complaint_id)}">Open</a></div></div>`).join("")
+      : `<p class="muted">Nothing waiting.</p>`;
+  }
+
+  $("transfers").onclick = async e => {
+    const row = e.target.closest("[data-tid]"); if (!row) return;
+    const approve = e.target.hasAttribute("data-approve"); if (!approve && !e.target.hasAttribute("data-deny")) return;
+    e.target.disabled = true;
+    try {
+      await ST.api(`/api/staff/transfers/${row.dataset.tid}/${approve ? "approve" : "deny"}`,
+        { method: "POST", json: { note: row.querySelector("[data-note]").value } });
+      load();
+    } catch (err) { const m = $("msg"); m.className = "alert err"; m.textContent = err.message; e.target.disabled = false; }
+  };
+
+  async function load() {
+    try {
+      const s = await ST.api("/api/staff/central/summary"), t = s.totals;
+      tiles("tiles", [["Open", t.open], ["Overdue", t.overdue], ["Resolved", t.resolved], ["Waiting for triage", t.needs_triage]]);
+      tiles("tiles2", [["All complaints", t.complaints], ["Average fix time", t.avg_fix_hours != null ? `${t.avg_fix_hours} h` : "—"],
+        ["Reopen rate", t.reopen_rate != null ? `${Math.round(t.reopen_rate * 100)}%` : "—"], ["Duplicate reports merged", t.duplicates_linked]]);
+      deptChart(s.departments); catChart(s.categories); hotMap(s.hotspots); transfers(s.pending_transfers);
+      $("stamp").textContent = "Last update " + new Date().toLocaleTimeString();
+    } catch (e) { const m = $("msg"); m.className = "alert err"; m.textContent = e.message; }
+  }
+
+  (async () => {
+    const me = await ST.api("/api/staff/me");
+    if (me.role !== "CENTRAL_ADMIN") { location.href = "/admin"; return; }
+    $("desk").innerHTML = `<b>${E(me.display_name)}</b> · Central admin`;
+    $("logout").onclick = e => { e.preventDefault(); ST.logout(); };
+    load(); setInterval(load, 60000);
+  })();
+</script>
+</body>
+</html>

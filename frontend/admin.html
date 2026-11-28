@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NagarSeva · Department portal</title>
+  <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body class="wide">
+<header class="top">
+  <div class="brand">Nagar<span>Seva</span></div>
+  <div class="desk" id="desk"></div>
+  <nav style="display:flex;align-items:center;gap:6px">
+    <a href="/central" id="centralLink" class="hidden">Central dashboard</a>
+    <button class="bell hidden" id="bell" aria-haspopup="true">Alerts<span class="count" id="unread">0</span></button>
+    <a href="#" id="logout">Log out</a>
+  </nav>
+</header>
+<div id="notifPop" class="notif-pop hidden" role="menu"></div>
+<main>
+  <h1 id="title">Complaints</h1>
+  <p class="lead" id="lead"></p>
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div id="msg" class="alert hidden"></div>
+  <div class="split solo" id="split">
+    <div id="list"></div>
+    <aside class="panel hidden" id="panel" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="/assets/leaflet/leaflet.js"></script>
+<script src="/assets/staff.js"></script>
+<script src="/assets/admin.js"></script>
+</body>
+</html>

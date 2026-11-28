@@ -1,0 +1,88 @@
+# NagarSeva mobile app (Flutter, Android + iOS)
+
+One app, two modes:
+
+| Mode | Who | What they can do |
+|---|---|---|
+| **Citizen** | Public | Verify once (mobile OTP + Aadhaar with consent) → report a problem (description, 1–3 photos, location) → *My complaints*: timeline, after photo, reopen within 7 days |
+| **Field worker** | Municipal staff (`FIELD_WORKER` accounts) | Log in → *My jobs* → start work on site → mark resolved with an "after" photo. Works **offline**: actions wait on the phone and are sent when the signal is back |
+
+Department admins, the triage desk and the central dashboard stay on the web portal.
+
+Languages: English, हिन्दी, తెలుగు (switch on the first screen or in Settings).
+**The Hindi and Telugu texts were machine-written: have a native speaker review `lib/l10n/app_hi.arb` and `app_te.arb`.**
+
+## Build in Docker (nothing to install)
+
+All Flutter commands run through `./flutter.sh`, which uses the `ghcr.io/cirruslabs/flutter` image
+(Flutter + Android SDK). The first run downloads packages and Gradle; later runs are faster.
+
+```bash
+cd mobile
+./flutter.sh pub get
+./flutter.sh test                       # unit + widget tests
+./flutter.sh analyze
+# Android test build pointing at your server (use your computer's Wi-Fi IP):
+./flutter.sh build apk --release --dart-define=API_BASE=http://192.168.29.2:8000
+# -> build/app/outputs/flutter-apk/app-release.apk
+```
+
+Install on a phone: copy the APK to the phone (or `adb install`) and allow "install unknown apps".
+The phone must be on the same Wi-Fi as the server. The server address can also be changed in the app
+(**Settings → Server address**), so one APK works for any server.
+
+> The test APK is signed with the debug key and allows plain `http://` so it can talk to a computer on the
+> local Wi-Fi. For a store release: create a release key, serve the API over HTTPS, and remove
+> `android:usesCleartextTraffic` from `android/app/src/main/AndroidManifest.xml`.
+
+## iOS (needs a Mac with Xcode; Apple does not allow iOS builds in Docker)
+
+1. Install Xcode from the App Store, then Flutter (https://docs.flutter.dev/get-started/install/macos) and CocoaPods.
+2. `cd mobile && flutter pub get && cd ios && pod install && cd ..`
+3. Open `ios/Runner.xcworkspace`, choose your Apple Developer team, bundle id `com.nagarseva.app`.
+4. `flutter build ipa --dart-define=API_BASE=https://your-server` → upload to TestFlight.
+   iOS blocks plain `http://`; use HTTPS (or a Cloudflare Tunnel) for iPhone testing.
+
+## Push notifications (off until you set up Firebase)
+
+1. Create a free project at https://console.firebase.google.com and add an **Android app** with package
+   `com.nagarseva.app` (and an iOS app with bundle id `com.nagarseva.app` when you do iOS).
+2. App side: copy `push.example.json` to `push.json`, fill the 4 values from the Firebase console
+   (Project settings → Your apps), and build with `--dart-define-from-file=push.json`.
+3. Server side: Project settings → Service accounts → *Generate new private key*. Save it as
+   `../secrets/firebase-service-account.json`, then set `PUSH_ENABLED=true` and `FCM_PROJECT_ID=...` in `../.env`
+   and run `docker compose up -d api`.
+4. iOS also needs an APNs key uploaded in Firebase (Project settings → Cloud Messaging).
+
+Citizens get a push when their complaint changes status (registered, checked, worker assigned, work started,
+fixed, not accepted, reopened, closed); field workers get one for each new job. Texts follow the app language.
+
+## How it fits the backend
+
+| App feature | API |
+|---|---|
+| Citizen verify | `POST /api/auth/request-otp`, `POST /api/auth/verify` → bearer token |
+| Report | `POST /api/complaints` (multipart) + `capture_info` (GPS and time stamped by the app camera) |
+| My complaints / reopen | `GET /api/complaints`, `POST /api/complaints/{id}/reopen` |
+| Worker login | `POST /api/staff/token-login` (field workers only) → bearer token |
+| Jobs / start / resolve | `GET /api/staff/complaints?tab=…`, `POST …/start`, `POST …/resolve` (+ `capture_info`) |
+| Push | `POST /api/devices`, `POST /api/staff/devices` |
+
+The server keeps every rule (roles, statuses, version check). The app never decides on its own:
+an offline action that no longer fits (e.g. the job was reassigned) is shown to the worker as "Not sent".
+
+## Code map
+
+```
+lib/
+├── main.dart                 # app, languages, push wiring, home by mode
+├── start_screen.dart         # citizen or field worker
+├── settings_screen.dart      # language, server address, log out
+├── theme.dart                # NagarSeva colours
+├── core/                     # app_state (token in secure storage), api, capture (camera + GPS),
+│                             # offline_queue, json_cache, push
+├── citizen/                  # verify, report, my complaints + detail
+├── worker/                   # login, jobs, job detail (start / resolve)
+├── widgets/                  # pills, timeline, private images, map tiles
+└── l10n/                     # app_en.arb, app_hi.arb, app_te.arb
+```

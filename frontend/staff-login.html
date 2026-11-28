@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NagarSeva · Staff login</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Nagar<span>Seva</span> <span style="font:500 15px system-ui;color:#E9E2D3">· Staff</span></div>
+  <nav><a href="/">Citizen portal</a></nav>
+</header>
+<main style="max-width:440px">
+  <h1>Staff login</h1>
+  <p class="lead">For department admins, field workers, the triage desk and central officials.</p>
+  <form class="card" id="form">
+    <label for="u" style="margin-top:0">Username</label>
+    <input id="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="p">Password</label>
+    <input id="p" type="password" autocomplete="current-password" required
+           style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--paper)">
+    <div id="msg" class="alert hidden"></div>
+    <button class="full secondary" id="go" style="margin-top:18px">Log in</button>
+  </form>
+  <p class="hint">You only see complaints for your own department. Demo accounts are listed in the README.</p>
+</main>
+<script src="/assets/staff.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const home = r => r === "CENTRAL_ADMIN" ? "/central" : "/admin";
+  fetch("/api/staff/me", { credentials: "same-origin" }).then(r => r.ok ? r.json() : null)
+    .then(me => { if (me) location.href = home(me.role); });
+  $("form").onsubmit = async e => {
+    e.preventDefault();
+    const msg = $("msg"); msg.classList.add("hidden"); $("go").disabled = true;
+    try {
+      const me = await ST.api("/api/staff/login", { method: "POST", json: { username: $("u").value, password: $("p").value } });
+      location.href = home(me.role);
+    } catch (err) {
+      msg.className = "alert err"; msg.textContent = err.message; $("go").disabled = false;
+    }
+  };
+</script>
+</body>
+</html>

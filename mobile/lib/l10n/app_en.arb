@@ -1,0 +1,216 @@
+{
+  "@@locale": "en",
+  "appTitle": "NagarSeva",
+  "tagline": "Report a problem once. We send it to the right team.",
+  "iAmCitizen": "Report a problem",
+  "iAmCitizenSub": "For citizens. Verify once with your mobile number.",
+  "iAmWorker": "I am a field worker",
+  "iAmWorkerSub": "Municipal staff. Log in with your username.",
+  "settings": "Settings",
+  "language": "Language",
+  "serverAddress": "Server address",
+  "serverHint": "Ask your administrator. Example: http://192.168.1.20:8000",
+  "testConnection": "Test connection",
+  "connectionOk": "Connected to the server.",
+  "save": "Save",
+  "saved": "Saved",
+  "logout": "Log out",
+  "cancel": "Cancel",
+  "retry": "Try again",
+  "offlineError": "No connection. Check your internet and try again.",
+  "verifyTitle": "Verify yourself",
+  "verifyLead": "Only verified citizens can report a problem. This takes one minute, once.",
+  "mobileNumber": "Mobile number",
+  "mobileInvalid": "Enter a valid 10-digit mobile number.",
+  "sendOtp": "Send OTP",
+  "resendOtp": "Resend",
+  "enterOtp": "Enter OTP",
+  "demoOtp": "Demo mode: your OTP is {otp}",
+  "@demoOtp": {
+    "placeholders": {
+      "otp": {
+        "type": "String"
+      }
+    }
+  },
+  "aadhaarNumber": "Aadhaar number",
+  "aadhaarHint": "Used only to confirm you are a real person. We never show or store your full Aadhaar number.",
+  "aadhaarInvalid": "Aadhaar number must be 12 digits.",
+  "consent": "I agree to verify my Aadhaar for this grievance service.",
+  "consentNeeded": "Please tick the consent box.",
+  "verifyContinue": "Verify & continue",
+  "reportTitle": "Report a problem",
+  "reportLead": "Three things. Our AI works out which department should fix it.",
+  "stepProblem": "What's the problem?",
+  "problemHint": "Example: Garbage has been piling up near the bus stop for 4 days.",
+  "anyLanguage": "Type in any language.",
+  "stepPhoto": "Add photo",
+  "photoCount": "{n} of 3 photos",
+  "@photoCount": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "takePhoto": "Take photo",
+  "fromGallery": "Gallery",
+  "stepLocation": "Where is it?",
+  "useMyLocation": "Use my location",
+  "locationNotSet": "No location yet. Tap the button, or tap the map.",
+  "landmark": "Landmark (optional)",
+  "landmarkHint": "e.g. Near the bus stop",
+  "submit": "Submit complaint",
+  "submitting": "AI is reading your complaint…",
+  "needDescription": "Please describe the problem in a few words.",
+  "needPhoto": "Please add at least one photo.",
+  "needLocation": "Please share the location.",
+  "locationOff": "Location is turned off. Turn it on in phone settings.",
+  "locationDenied": "Allow location so we can find the problem.",
+  "registered": "Complaint registered",
+  "weThink": "We think this is",
+  "sentTo": "Sent to",
+  "severity": "Severity",
+  "linkedTo": "Already reported nearby as {id}. You will get the same updates.",
+  "@linkedTo": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "triageNote": "An officer will check it and send it to the right department.",
+  "reportAnother": "Report another",
+  "myComplaints": "My complaints",
+  "noComplaints": "No complaints yet.",
+  "whatHappened": "What has happened",
+  "afterFix": "After the fix",
+  "fixedNote": "Fixed: {note}",
+  "@fixedNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "rejectedNote": "Not accepted. Reason: {reason}",
+  "@rejectedNote": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "reopenTitle": "Not fixed?",
+  "reopenUntil": "You can reopen this until {date}.",
+  "@reopenUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reopenHint": "What is still wrong?",
+  "reopen": "Reopen complaint",
+  "reopened": "Reopened. The department has been told.",
+  "reasonTooShort": "Please write a few words.",
+  "workerLogin": "Field worker login",
+  "username": "Username",
+  "password": "Password",
+  "login": "Log in",
+  "myJobs": "My jobs",
+  "tabToDo": "To do",
+  "tabInProgress": "In progress",
+  "tabDone": "Done",
+  "noJobs": "No jobs here.",
+  "timeLeft": "{t} left",
+  "@timeLeft": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "overdueBy": "Overdue by {t}",
+  "@overdueBy": {
+    "placeholders": {
+      "t": {
+        "type": "String"
+      }
+    }
+  },
+  "startWork": "Start work on site",
+  "markResolved": "Mark resolved",
+  "afterPhoto": "'After' photo from the site",
+  "whatDone": "What was done?",
+  "whatDoneHint": "e.g. Pothole filled and levelled",
+  "needAfterPhoto": "Add the 'after' photo first.",
+  "needNote": "Please write what was done.",
+  "savedOffline": "No signal. Saved on the phone; it will be sent automatically.",
+  "sent": "Sent.",
+  "waitingUpload": "{n} waiting to send",
+  "@waitingUpload": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "syncNow": "Send now",
+  "needsAttention": "Not sent: {message}",
+  "@needsAttention": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteItem": "Delete",
+  "openMap": "Open in maps",
+  "citizenWrote": "What the citizen wrote",
+  "photos": "Photos",
+  "cachedNote": "Offline: showing saved jobs.",
+  "reporters": "{n} people reported this",
+  "@reporters": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "workStarted": "Work started.",
+  "resolvedDone": "Marked resolved. The citizen has been told.",
+  "status_REGISTERED": "Registered",
+  "status_UNDER_REVIEW": "Being checked",
+  "status_ASSIGNED": "Worker assigned",
+  "status_IN_PROGRESS": "Work started",
+  "status_RESOLVED": "Fixed",
+  "status_REJECTED": "Not accepted",
+  "status_REOPENED": "Reopened",
+  "status_CLOSED": "Closed",
+  "sev_LOW": "Low",
+  "sev_MEDIUM": "Medium",
+  "sev_HIGH": "High",
+  "sev_CRITICAL": "Critical",
+  "cat_pothole_road_damage": "Pothole / road damage",
+  "cat_garbage_pile": "Garbage pile",
+  "cat_dead_animal": "Dead animal",
+  "cat_blocked_drain": "Blocked drain",
+  "cat_sewage_overflow": "Sewage overflow",
+  "cat_waterlogging": "Waterlogging",
+  "cat_streetlight_fault": "Streetlight not working",
+  "cat_open_wire": "Open electric wire",
+  "cat_no_water": "No water supply",
+  "cat_pipe_leak": "Water pipe leak",
+  "cat_dirty_water": "Dirty water",
+  "cat_unclear": "Needs human review",
+  "pushNew": "Update on {id}",
+  "@pushNew": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "view": "View"
+}
