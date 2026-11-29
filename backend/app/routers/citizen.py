@@ -55,12 +55,30 @@ def verify(body: VerifyRequest, db: Session = Depends(get_db)):
     auth.check_otp(db, mobile, body.otp)
     citizen = auth.register_or_login(db, mobile, body.aadhaar, body.consent)
     token = auth.create_session(db, citizen)
-    return {
-        "token": token,
-        "citizen_ref": citizen.citizen_ref,
-        "mobile_masked": citizen.mobile_masked,
-        "verified": True,
-    }
+    return {"token": token, **_who(citizen)}
+
+
+class GoogleRequest(BaseModel):
+    credential: str  # the Google ID token from the "Sign in with Google" button or the app
+
+
+@router.get("/auth/config")
+def auth_config():
+    """What the sign-in page should offer. The Client ID is public (it is in every Google button)."""
+    return {"google_client_id": settings.google_client_id or None, "otp_demo_mode": settings.otp_demo_mode}
+
+
+@router.post("/auth/google")
+def google_sign_in(body: GoogleRequest, db: Session = Depends(get_db)):
+    citizen = auth.google_login(db, body.credential)
+    token = auth.create_session(db, citizen)
+    return {"token": token, **_who(citizen)}
+
+
+def _who(citizen: Citizen) -> dict:
+    return {"citizen_ref": citizen.citizen_ref, "sign_in_method": citizen.sign_in_method,
+            "mobile_masked": citizen.mobile_masked, "email_masked": citizen.email_masked,
+            "contact_masked": auth.contact_masked(citizen), "verified": True}
 
 
 @router.post("/devices")
@@ -82,7 +100,7 @@ def citizen_logout(authorization: str = Header(default=""), db: Session = Depend
 
 @router.get("/me")
 def me(citizen: Citizen = Depends(auth.current_citizen)):
-    return {"citizen_ref": citizen.citizen_ref, "mobile_masked": citizen.mobile_masked, "verified": True}
+    return _who(citizen)
 
 
 @router.post("/complaints")

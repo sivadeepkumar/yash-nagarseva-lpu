@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CivicAI · Verify yourself</title>
+  <title>CivicAI · Sign in</title>
   <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
   <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
@@ -14,9 +14,17 @@
   <nav><a href="/track">My complaints</a><a href="/staff">Staff login</a></nav>
 </header>
 <main>
-  <p class="eyebrow">Citizen verification</p>
-  <h1>Verify <em>yourself</em></h1>
-  <p class="lead">Only verified citizens can report a problem. This takes one minute, once.</p>
+  <p class="eyebrow">Citizen sign-in</p>
+  <h1>Sign in to <em>report</em></h1>
+  <p class="lead">Use your Google account or your mobile number. It takes one minute, once.</p>
+
+  <div id="googleCard" class="card hidden">
+    <div class="step-label">Quickest way</div>
+    <div id="googleBtn" class="google-btn" aria-live="polite"></div>
+    <p class="hint">We only use your Google account to sign you in. We keep a hidden version of your email (like ra***@gmail.com), never your password.</p>
+    <div id="googleMsg" class="alert hidden"></div>
+  </div>
+  <p id="orLine" class="or-line hidden"><span>or use your mobile number</span></p>
 
   <div class="card">
     <div class="step-label"><span class="num">1</span> Mobile number</div>
@@ -37,7 +45,7 @@
         <label class="consent"><input id="consent" type="checkbox"> I agree to verify my Aadhaar for this grievance service.</label>
       </div>
 
-      <button id="verify" class="full secondary" style="margin-top:18px">Verify &amp; continue</button>
+      <button id="verify" class="full secondary" style="margin-top:18px">Sign in &amp; continue</button>
     </div>
     <div id="msg" class="alert hidden"></div>
   </div>
@@ -48,6 +56,38 @@
   const $ = id => document.getElementById(id);
   const msg = $("msg");
   if (NS.getToken()) NS.api("/api/me").then(() => location.href = "/report").catch(() => {});
+
+  // "Continue with Google": shown only when the server has a Google Client ID (GOOGLE_CLIENT_ID in .env).
+  async function onGoogle(resp) {
+    const gm = $("googleMsg");
+    NS.hide(gm);
+    try {
+      const r = await NS.api("/api/auth/google", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential: resp.credential }),
+      });
+      NS.setToken(r.token);
+      NS.show(gm, "Signed in ✓  Opening the complaint form…", "ok");
+      setTimeout(() => location.href = "/report", 600);
+    } catch (e) { NS.show(gm, e.message); }
+  }
+  NS.api("/api/auth/config").then(cfg => {
+    if (!cfg.google_client_id) return;
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => {
+      google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: onGoogle, ux_mode: "popup" });
+      google.accounts.id.renderButton($("googleBtn"), {
+        type: "standard", theme: "outline", size: "large", shape: "pill", text: "continue_with",
+        logo_alignment: "center", width: Math.min(360, $("googleBtn").clientWidth || 320),
+      });
+    };
+    s.onerror = () => NS.show($("googleMsg"), "Google sign-in could not load. Use your mobile number instead.");
+    $("googleCard").classList.remove("hidden");
+    $("orLine").classList.remove("hidden");
+    document.head.appendChild(s);
+  }).catch(() => {});
 
   $("aadhaar").addEventListener("input", e => {
     const d = e.target.value.replace(/\D/g, "").slice(0, 12);

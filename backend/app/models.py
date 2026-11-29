@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from geoalchemy2 import Geography
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, text,
+    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Text, false as sa_false, text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -18,11 +18,17 @@ class Citizen(Base):
     __tablename__ = "citizens"
     id: Mapped[int] = mapped_column(primary_key=True)
     citizen_ref: Mapped[str] = mapped_column(String(20), unique=True, index=True)
-    mobile: Mapped[str] = mapped_column(String(15), unique=True, index=True)
-    mobile_masked: Mapped[str] = mapped_column(String(20))
+    # Mobile + Aadhaar citizens have a mobile; Google citizens may not.
+    mobile: Mapped[str | None] = mapped_column(String(15), unique=True, index=True, nullable=True)
+    mobile_masked: Mapped[str | None] = mapped_column(String(20), nullable=True)
     mobile_otp_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     aadhaar_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     aadhaar_vault_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    # Google sign-in: the account's stable id ("sub") and a masked email. The full email is not stored.
+    sign_in_method: Mapped[str] = mapped_column(String(10), default="mobile", server_default="mobile")  # mobile | google
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    email_masked: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    google_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

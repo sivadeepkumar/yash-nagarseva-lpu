@@ -48,6 +48,8 @@ def push_ready() -> bool:
 # ---------------------------------------------------------------- public helpers
 def send_sms(citizen: Citizen, text: str) -> None:
     # Plug a real SMS provider in here. Never log the full mobile number.
+    if not citizen.mobile:  # Google sign-in citizens: push and in-app updates only
+        return
     log.info("SMS (demo, not sent) to %s: %s", citizen.mobile_masked, text)
 
 

@@ -68,6 +68,10 @@ class Settings:
     cors_origins: str = os.getenv("CORS_ORIGINS", "")  # only for previewing the app in a browser; phones don't need it
     max_capture_gps_age_s: int = int(os.getenv("MAX_CAPTURE_GPS_AGE_S", "120"))
 
+    # Google sign-in for citizens: the OAuth "Web application" Client ID from Google Cloud Console.
+    # Empty = the "Continue with Google" button is hidden and /api/auth/google is off.
+    google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+
     # Department API keys for integrations: "SANITATION=key1,ROADS=key2"
     department_keys_raw: str = os.getenv("DEPARTMENT_API_KEYS", "")
     department_keys: dict = field(default_factory=dict)

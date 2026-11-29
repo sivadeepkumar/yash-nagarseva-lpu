@@ -452,3 +452,8 @@ table.grid .id { font-family: var(--mono); font-size: 12px; white-space: nowrap;
 .leaflet-popup-content-wrapper { border-radius: 14px; box-shadow: var(--shadow-lg); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; } }
+
+/* Sign-in page: Google button + "or use your mobile number" divider */
+.google-btn { display: flex; justify-content: center; min-height: 44px; margin-top: 6px; }
+.or-line { display: flex; align-items: center; gap: 12px; color: var(--slate); font-size: 13.5px; margin: 6px 0 18px; }
+.or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }

@@ -10,6 +10,7 @@ os.environ["OTP_DEMO_MODE"] = "true"
 os.environ["OTP_MAX_PER_HOUR"] = "100"
 os.environ["SEED_DEMO_STAFF"] = "true"
 os.environ["DEMO_STAFF_PASSWORD"] = "test-pass-123"
+os.environ["GOOGLE_CLIENT_ID"] = "test-web-client.apps.googleusercontent.com"  # tokens are faked in tests
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

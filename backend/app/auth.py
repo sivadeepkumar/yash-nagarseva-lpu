@@ -1,4 +1,6 @@
-"""Phase 1: mobile OTP + Aadhaar (DEMO MODE).
+"""Phase 1: citizen sign-in. Two ways, either is enough to report a problem:
+  1. mobile OTP + Aadhaar (DEMO MODE, below), or
+  2. Google sign-in (`google_login`): the browser/app gets a Google ID token, we check it with Google's keys.
 
 Demo mode: the OTP is returned in the API response instead of being sent by SMS,
 and Aadhaar is checked only for format + Verhoeff checksum. Real UIDAI Aadhaar
@@ -149,6 +151,57 @@ def register_or_login(db: Session, mobile: str, aadhaar_raw: str | None, consent
     return citizen
 
 
+# --- Google sign-in ---
+_google_http = None
+
+
+def mask_email(email: str) -> str:
+    name, _, domain = (email or "").partition("@")
+    return f"{name[:2]}{'*' * max(3, len(name) - 2)}@{domain}" if domain else ""
+
+
+def verify_google_token(credential: str) -> dict:
+    """Check a Google ID token (signature, expiry, issuer, audience) and return its claims.
+    Raises ValueError if it is not a valid token for our Client ID."""
+    global _google_http
+    from google.auth.transport import requests as g_requests
+    from google.oauth2 import id_token
+    if _google_http is None:
+        _google_http = g_requests.Request()  # reuses one HTTP session; Google's keys are cached by HTTP headers
+    return id_token.verify_oauth2_token(credential, _google_http, settings.google_client_id)
+
+
+def google_login(db: Session, credential: str) -> Citizen:
+    if not settings.google_client_id:
+        raise HTTPException(404, "Google sign-in is not switched on.")
+    try:
+        claims = verify_google_token((credential or "").strip())
+    except ValueError:
+        raise HTTPException(401, "Google sign-in failed. Please try again.")
+    sub, email = str(claims.get("sub") or ""), str(claims.get("email") or "")
+    if not sub or not email or claims.get("email_verified") is not True:
+        raise HTTPException(401, "Your Google account email is not verified.")
+
+    citizen = db.scalar(select(Citizen).where(Citizen.google_sub == sub))
+    if not citizen:
+        citizen = Citizen(citizen_ref="TEMP", sign_in_method="google", google_sub=sub)
+        db.add(citizen)
+        db.flush()
+        citizen.citizen_ref = f"CIT-{citizen.id:05d}"
+    citizen.google_verified = True
+    citizen.email_masked = mask_email(email)  # the full email is never stored
+    db.commit()
+    return citizen
+
+
+def is_verified(citizen: Citizen) -> bool:
+    return bool((citizen.mobile_otp_verified and citizen.aadhaar_verified) or citizen.google_verified)
+
+
+def contact_masked(citizen: Citizen) -> str:
+    return citizen.mobile_masked or citizen.email_masked or ""
+
+
 def create_session(db: Session, citizen: Citizen) -> str:
     token = secrets.token_urlsafe(32)
     db.add(SessionToken(
@@ -163,8 +216,8 @@ def current_citizen(authorization: str = Header(default=""), db: Session = Depen
     token = authorization.removeprefix("Bearer ").strip()
     sess = db.get(SessionToken, token) if token else None
     if not sess or sess.expires_at < datetime.now(timezone.utc):
-        raise HTTPException(401, "Please verify your mobile number again.")
+        raise HTTPException(401, "Please sign in again.")
     citizen = db.get(Citizen, sess.citizen_id)
-    if not citizen or not (citizen.mobile_otp_verified and citizen.aadhaar_verified):
+    if not citizen or not is_verified(citizen):
         raise HTTPException(403, "Only verified citizens can file complaints.")
     return citizen
