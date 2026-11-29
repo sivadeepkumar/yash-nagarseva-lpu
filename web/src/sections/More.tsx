@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
 import { ArrowLeftRight, BellRing, ClipboardList, Eye, FileClock, Fingerprint, Languages, LockKeyhole, Timer, Users, WifiOff } from "lucide-react";
 import { GhostLink, PrimaryLink, Reveal, SectionHeader, Serif, StatusDot, ease } from "../components/ui";
 import { CATEGORIES, LINKS } from "../lib/content";
@@ -208,33 +208,97 @@ export function MobileApp() {
 }
 
 export function FinalCta() {
+  // gentle 3D tilt that follows the pointer
+  const mx = useMotionValue(0);
+  const my = useMotionValue(0);
+  const rx = useSpring(useTransform(my, [-0.5, 0.5], [9, -9]), { stiffness: 120, damping: 16 });
+  const ry = useSpring(useTransform(mx, [-0.5, 0.5], [-11, 11]), { stiffness: 120, damping: 16 });
+  const glareX = useTransform(mx, [-0.5, 0.5], ["20%", "80%"]);
+  const glareY = useTransform(my, [-0.5, 0.5], ["10%", "70%"]);
+  const glare = useMotionTemplate`radial-gradient(circle at ${glareX} ${glareY}, rgba(255,255,255,.75), transparent 55%)`;
+
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    mx.set((e.clientX - r.left) / r.width - 0.5);
+    my.set((e.clientY - r.top) / r.height - 0.5);
+  };
+  const onLeave = () => {
+    mx.set(0);
+    my.set(0);
+  };
+
+  const chips = [
+    { label: "Reported", color: "#F2683A", cls: "left-[-2%] top-[18%]", d: 0 },
+    { label: "In progress", color: "#1B4DDB", cls: "right-[-4%] top-[42%]", d: 0.8 },
+    { label: "Resolved", color: "#5DB33A", cls: "bottom-[12%] left-[6%]", d: 1.6 },
+  ];
+
   return (
     <section className="px-3 pb-3 md:px-6 md:pb-6">
-      <div className="relative overflow-hidden rounded-[36px] bg-cobalt-deep px-6 py-24 text-white md:px-16 md:py-32">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,#1B4DDB_0%,transparent_55%),radial-gradient(ellipse_at_90%_100%,#0E9F87_0%,transparent_50%)] opacity-90" />
-        <div className="grain absolute inset-0 opacity-60" />
-        <motion.img
-          src="/landing/brand/civicai-mark.webp"
-          alt=""
-          className="absolute -right-10 bottom-[-12%] w-[46%] max-w-[520px] opacity-90 drop-shadow-[0_40px_60px_rgba(0,0,0,.35)] md:right-[4%]"
-          initial={{ y: 60, rotate: -6, opacity: 0 }}
-          whileInView={{ y: 0, rotate: 0, opacity: 0.95 }}
-          viewport={{ once: true }}
-          transition={{ duration: 1.4, ease }}
-        />
-        <div className="relative max-w-2xl">
-          <p className="text-[13px] font-medium uppercase tracking-[0.2em] text-white/60">Report · Track · Resolve</p>
-          <h2 className="mt-6 text-balance text-5xl font-semibold leading-[0.98] tracking-[-0.04em] md:text-7xl">
-            Seen something broken? <Serif className="text-[#A9F0DF]">Tell the city.</Serif>
-          </h2>
-          <p className="mt-6 max-w-md text-lg text-white/70">It takes a minute. The first time, you verify your mobile number. After that, just report.</p>
-          <div className="mt-10 flex flex-wrap gap-3">
-            <PrimaryLink href={LINKS.report} dark>
-              Report a problem
-            </PrimaryLink>
-            <GhostLink href={LINKS.track} dark>
-              Track my complaint
-            </GhostLink>
+      <div className="relative overflow-hidden rounded-[36px] border border-mist bg-chalk px-6 py-20 md:px-16 md:py-24">
+        {/* aurora */}
+        <div className="absolute -left-[10%] -top-[30%] size-[70%] rounded-full bg-[radial-gradient(circle,rgba(27,77,219,.20),transparent_62%)] blur-2xl" />
+        <div className="absolute -bottom-[35%] right-[-5%] size-[70%] rounded-full bg-[radial-gradient(circle,rgba(14,159,135,.20),transparent_60%)] blur-2xl" />
+        <div className="absolute right-[25%] top-[10%] size-[35%] rounded-full bg-[radial-gradient(circle,rgba(93,179,58,.14),transparent_60%)] blur-2xl" />
+        <div className="hairline-grid absolute inset-0 [mask-image:radial-gradient(ellipse_60%_70%_at_75%_50%,black,transparent)]" />
+        <div className="grain absolute inset-0 opacity-40" />
+
+        <div className="relative grid items-center gap-14 md:grid-cols-[1.1fr_1fr]">
+          <div className="max-w-2xl">
+            <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.2em] text-cobalt">
+              <span className="size-1.5 rounded-full bg-cobalt" /> Report · Track · Resolve
+            </p>
+            <h2 className="mt-6 text-balance text-5xl font-semibold leading-[0.98] tracking-[-0.04em] text-ink md:text-7xl">
+              Seen something broken? <Serif className="dawn-text pr-1">Tell the city.</Serif>
+            </h2>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-slate">It takes a minute. The first time, you verify your mobile number. After that, just report.</p>
+            <div className="mt-10 flex flex-wrap gap-3">
+              <PrimaryLink href={LINKS.report}>Report a problem</PrimaryLink>
+              <GhostLink href={LINKS.track}>Track my complaint</GhostLink>
+            </div>
+          </div>
+
+          <div className="relative mx-auto aspect-square w-full max-w-[460px] [perspective:1200px]" onPointerMove={onMove} onPointerLeave={onLeave}>
+            {/* slow colour halo behind the glass */}
+            <div
+              aria-hidden
+              className="absolute inset-[3%] rounded-full opacity-60 blur-3xl"
+              style={{ background: "conic-gradient(from 0deg, #1B4DDB, #4DA8F0, #0E9F87, #5DB33A, #1B4DDB)", animation: "orbit 22s linear infinite" }}
+            />
+            <motion.div
+              style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }}
+              initial={{ opacity: 0, y: 40, scale: 0.94 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 1.2, ease }}
+              className="absolute inset-[9%] grid place-items-center rounded-[48px] border border-white/90 bg-white/50 shadow-[0_50px_90px_-45px_rgba(11,23,51,.55),inset_0_1px_0_rgba(255,255,255,1),inset_0_-30px_60px_-40px_rgba(27,77,219,.25)] backdrop-blur-2xl"
+            >
+              <motion.div aria-hidden className="pointer-events-none absolute inset-0 rounded-[48px]" style={{ background: glare }} />
+              <div aria-hidden className="pointer-events-none absolute inset-x-6 top-3 h-1/3 rounded-t-[40px] bg-gradient-to-b from-white/80 to-transparent" />
+              <img
+                src="/landing/brand/civicai-mark-hd.webp"
+                alt="CivicAI logo"
+                width={991}
+                height={1200}
+                loading="lazy"
+                decoding="async"
+                className="relative w-[62%] select-none [transform:translateZ(60px)]"
+                draggable={false}
+              />
+            </motion.div>
+
+            {chips.map((c) => (
+              <motion.span
+                key={c.label}
+                aria-hidden
+                className={`absolute ${c.cls} flex items-center gap-2 rounded-full border border-white/90 bg-white/70 px-3.5 py-2 text-[13px] font-semibold text-ink shadow-[0_12px_30px_-14px_rgba(11,23,51,.4)] backdrop-blur-xl`}
+                animate={{ y: [0, -8, 0] }}
+                transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: c.d }}
+              >
+                <span className="size-2.5 rounded-full" style={{ background: c.color }} />
+                {c.label}
+              </motion.span>
+            ))}
           </div>
         </div>
       </div>

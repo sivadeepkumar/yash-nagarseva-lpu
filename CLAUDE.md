@@ -226,6 +226,10 @@ pages and scripts follow the new palette. Fonts are self-hosted in `frontend/ass
 logo in `frontend/assets/brand/`. Every page uses the same header (`<a class="brand">` with the logo mark; staff pages
 add `<span class="tag">Staff</span>` and link to `/staff`). Keep the existing class names (`card, step-label, num, btn,
 alert, badge, sev, chip, status, kpi, tabs, panel, timeline, result-grid, pre.json`): the JS builds markup with them.
+Step numbers (`.num`, `.num.m`, `.num.s`) are small "galaxy" orbs in Instrument Serif italic. The report page's photo
+step has a live in-browser camera (`getUserMedia`, no API or key; needs https or localhost, otherwise it falls back to
+the phone's camera app via `capture="environment"`) and a gallery picker; it sends `capture_info` with `source`
+camera|gallery, and a device position only if the citizen used "Use my location".
 Headings: `.eyebrow` above `h1`, `<em>` inside `h1` for the serif accent word, `.sec-title` for card headings.
 Severity and status always show their text, never colour alone. Charts (central dashboard) keep the colour-blind-checked
 pair: on time `#2E6DB4`, overdue `#B2472A`. Simple plain-English copy for citizens.

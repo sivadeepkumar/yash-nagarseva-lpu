@@ -1,7 +1,0 @@
-{
-  "FIREBASE_API_KEY": "from Firebase console > Project settings > Your apps",
-  "FIREBASE_APP_ID": "1:000000000000:android:0000000000000000",
-  "FIREBASE_SENDER_ID": "000000000000",
-  "FIREBASE_PROJECT_ID": "your-project-id",
-  "API_BASE": "http://192.168.29.2:8000"
-}

@@ -63,6 +63,7 @@
   background-size: 56px 56px;
 }
 
+@keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes flow { to { stroke-dashoffset: -40; } }
 @keyframes ping-soft { 0% { transform: scale(.6); opacity: .7 } 100% { transform: scale(2.2); opacity: 0 } }
