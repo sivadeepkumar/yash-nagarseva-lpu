@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'core/app_state.dart';
 import 'core/json_cache.dart';
@@ -84,6 +85,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await api.post(state.mode == AppMode.worker ? '/api/staff/logout' : '/api/auth/logout');
     } catch (_) {}
+    if (state.mode == AppMode.citizen) {
+      try {
+        await GoogleSignIn.instance.signOut(); // next person on this phone picks their own Google account
+      } catch (_) {} // Google was never used on this phone
+    }
     await state.signOut();
     if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   }

@@ -68,11 +68,11 @@ class AppLocalizationsTe extends AppLocalizations {
       'కనెక్షన్ లేదు. ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.';
 
   @override
-  String get verifyTitle => 'మిమ్మల్ని ధృవీకరించండి';
+  String get verifyTitle => 'సైన్ ఇన్ చేయండి';
 
   @override
   String get verifyLead =>
-      'ధృవీకరించిన పౌరులు మాత్రమే సమస్యను నమోదు చేయగలరు. ఇది ఒక్కసారి, ఒక నిమిషం పడుతుంది.';
+      'మీ Google ఖాతా లేదా మొబైల్ నంబర్‌తో సైన్ ఇన్ చేయండి. ఇది ఒక్కసారి, ఒక నిమిషం పడుతుంది.';
 
   @override
   String get mobileNumber => 'మొబైల్ నంబర్';
@@ -112,7 +112,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get consentNeeded => 'దయచేసి అంగీకార పెట్టెను టిక్ చేయండి.';
 
   @override
-  String get verifyContinue => 'ధృవీకరించి కొనసాగండి';
+  String get verifyContinue => 'సైన్ ఇన్ చేసి కొనసాగండి';
 
   @override
   String get reportTitle => 'సమస్యను నమోదు చేయండి';
@@ -431,4 +431,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get view => 'చూడండి';
+
+  @override
+  String get googleContinue => 'Googleతో కొనసాగండి';
+
+  @override
+  String get googleHint =>
+      'మీ Google ఖాతాను సైన్ ఇన్ కోసం మాత్రమే ఉపయోగిస్తాము.';
+
+  @override
+  String get orUseMobile => 'లేదా మీ మొబైల్ నంబర్ ఉపయోగించండి';
+
+  @override
+  String get googleFailed =>
+      'Google సైన్-ఇన్ పని చేయలేదు. మళ్ళీ ప్రయత్నించండి లేదా మొబైల్ నంబర్ ఉపయోగించండి.';
 }

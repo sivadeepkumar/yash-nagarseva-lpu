@@ -211,13 +211,13 @@ abstract class AppLocalizations {
   /// No description provided for @verifyTitle.
   ///
   /// In en, this message translates to:
-  /// **'Verify yourself'**
+  /// **'Sign in'**
   String get verifyTitle;
 
   /// No description provided for @verifyLead.
   ///
   /// In en, this message translates to:
-  /// **'Only verified citizens can report a problem. This takes one minute, once.'**
+  /// **'Use your Google account or your mobile number. It takes one minute, once.'**
   String get verifyLead;
 
   /// No description provided for @mobileNumber.
@@ -289,7 +289,7 @@ abstract class AppLocalizations {
   /// No description provided for @verifyContinue.
   ///
   /// In en, this message translates to:
-  /// **'Verify & continue'**
+  /// **'Sign in & continue'**
   String get verifyContinue;
 
   /// No description provided for @reportTitle.
@@ -873,6 +873,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View'**
   String get view;
+
+  /// No description provided for @googleContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get googleContinue;
+
+  /// No description provided for @googleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'We only use your Google account to sign you in.'**
+  String get googleHint;
+
+  /// No description provided for @orUseMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'or use your mobile number'**
+  String get orUseMobile;
+
+  /// No description provided for @googleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Google sign-in did not work. Try again or use your mobile number.'**
+  String get googleFailed;
 }
 
 class _AppLocalizationsDelegate

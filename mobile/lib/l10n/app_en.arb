@@ -18,8 +18,8 @@
   "cancel": "Cancel",
   "retry": "Try again",
   "offlineError": "No connection. Check your internet and try again.",
-  "verifyTitle": "Verify yourself",
-  "verifyLead": "Only verified citizens can report a problem. This takes one minute, once.",
+  "verifyTitle": "Sign in",
+  "verifyLead": "Use your Google account or your mobile number. It takes one minute, once.",
   "mobileNumber": "Mobile number",
   "mobileInvalid": "Enter a valid 10-digit mobile number.",
   "sendOtp": "Send OTP",
@@ -38,7 +38,7 @@
   "aadhaarInvalid": "Aadhaar number must be 12 digits.",
   "consent": "I agree to verify my Aadhaar for this grievance service.",
   "consentNeeded": "Please tick the consent box.",
-  "verifyContinue": "Verify & continue",
+  "verifyContinue": "Sign in & continue",
   "reportTitle": "Report a problem",
   "reportLead": "Three things. Our AI works out which department should fix it.",
   "stepProblem": "What's the problem?",
@@ -212,5 +212,9 @@
       }
     }
   },
-  "view": "View"
+  "view": "View",
+  "googleContinue": "Continue with Google",
+  "googleHint": "We only use your Google account to sign you in.",
+  "orUseMobile": "or use your mobile number",
+  "googleFailed": "Google sign-in did not work. Try again or use your mobile number."
 }

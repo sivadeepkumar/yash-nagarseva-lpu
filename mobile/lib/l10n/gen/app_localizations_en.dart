@@ -66,11 +66,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'No connection. Check your internet and try again.';
 
   @override
-  String get verifyTitle => 'Verify yourself';
+  String get verifyTitle => 'Sign in';
 
   @override
   String get verifyLead =>
-      'Only verified citizens can report a problem. This takes one minute, once.';
+      'Use your Google account or your mobile number. It takes one minute, once.';
 
   @override
   String get mobileNumber => 'Mobile number';
@@ -110,7 +110,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consentNeeded => 'Please tick the consent box.';
 
   @override
-  String get verifyContinue => 'Verify & continue';
+  String get verifyContinue => 'Sign in & continue';
 
   @override
   String get reportTitle => 'Report a problem';
@@ -430,4 +430,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get view => 'View';
+
+  @override
+  String get googleContinue => 'Continue with Google';
+
+  @override
+  String get googleHint => 'We only use your Google account to sign you in.';
+
+  @override
+  String get orUseMobile => 'or use your mobile number';
+
+  @override
+  String get googleFailed =>
+      'Google sign-in did not work. Try again or use your mobile number.';
 }

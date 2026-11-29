@@ -1,8 +1,18 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Fixed signing key for internal APKs (git-ignored): android/key.properties + android/app/nagarseva-internal.jks.
+// Google sign-in on Android is tied to this key's SHA-1, and phones only accept updates signed with the same key.
+// Without key.properties the build falls back to a throwaway debug key (Google sign-in will then not work).
+val keyProps = Properties()
+val keyPropsFile = rootProject.file("key.properties")
+if (keyPropsFile.exists()) keyProps.load(FileInputStream(keyPropsFile))
 
 android {
     namespace = "com.nagarseva.nagarseva"
@@ -25,11 +35,23 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("internal") {
+            if (keyPropsFile.exists()) {
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keyPropsFile.exists()) "internal" else "debug")
+        }
+        debug {
+            if (keyPropsFile.exists()) signingConfig = signingConfigs.getByName("internal")
         }
     }
 }

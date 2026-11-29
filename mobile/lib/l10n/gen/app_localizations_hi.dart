@@ -65,11 +65,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get offlineError => 'कनेक्शन नहीं है। इंटरनेट जाँचकर फिर कोशिश करें।';
 
   @override
-  String get verifyTitle => 'अपना सत्यापन करें';
+  String get verifyTitle => 'साइन इन करें';
 
   @override
   String get verifyLead =>
-      'केवल सत्यापित नागरिक ही समस्या दर्ज कर सकते हैं। इसमें एक बार, एक मिनट लगता है।';
+      'अपने Google खाते या मोबाइल नंबर से साइन इन करें। इसमें एक बार, एक मिनट लगता है।';
 
   @override
   String get mobileNumber => 'मोबाइल नंबर';
@@ -109,7 +109,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get consentNeeded => 'कृपया सहमति वाले बॉक्स पर टिक करें।';
 
   @override
-  String get verifyContinue => 'सत्यापित करें और आगे बढ़ें';
+  String get verifyContinue => 'साइन इन करें और आगे बढ़ें';
 
   @override
   String get reportTitle => 'समस्या दर्ज करें';
@@ -426,4 +426,18 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get view => 'देखें';
+
+  @override
+  String get googleContinue => 'Google से जारी रखें';
+
+  @override
+  String get googleHint =>
+      'हम आपके Google खाते का उपयोग केवल साइन इन के लिए करते हैं।';
+
+  @override
+  String get orUseMobile => 'या अपना मोबाइल नंबर इस्तेमाल करें';
+
+  @override
+  String get googleFailed =>
+      'Google साइन-इन नहीं हुआ। फिर से कोशिश करें या मोबाइल नंबर इस्तेमाल करें।';
 }

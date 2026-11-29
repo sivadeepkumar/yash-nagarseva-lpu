@@ -33,7 +33,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Report a problem'));
     await tester.pumpAndSettle();
-    expect(find.text('Verify yourself'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
+    // no server in tests, so no Google Client ID: the Google button stays hidden
+    expect(find.text('Continue with Google'), findsNothing);
     await tester.enterText(find.byType(TextField).first, '12345');
     await tester.tap(find.text('Send OTP'));
     await tester.pumpAndSettle();
