@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import mimetypes
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -77,13 +78,26 @@ app.include_router(staff.router)
 # Static pages. Note: photos are NOT served as static files; only through checked API endpoints.
 app.mount("/assets", StaticFiles(directory=settings.frontend_dir / "assets"), name="assets")
 
-PAGES = {"/": "index.html", "/report": "report.html", "/track": "track.html",
+mimetypes.add_type("image/webp", ".webp")  # missing from the slim image
+
+# The landing page is a separate React build (web/ -> frontend/landing). If it has not been built,
+# "/" falls back to the verify page so the citizen portal always works.
+LANDING_DIR = settings.frontend_dir / "landing"
+if (LANDING_DIR / "assets").is_dir():
+    app.mount("/landing/assets", StaticFiles(directory=LANDING_DIR / "assets"), name="landing-assets")
+if (LANDING_DIR / "brand").is_dir():
+    app.mount("/landing/brand", StaticFiles(directory=LANDING_DIR / "brand"), name="landing-brand")
+
+PAGES = {"/": "landing/index.html", "/verify": "verify.html", "/report": "report.html", "/track": "track.html",
          "/staff": "staff-login.html", "/admin": "admin.html", "/central": "central.html"}
 
 
 def _page(name: str):
     def handler():
-        return FileResponse(settings.frontend_dir / name, headers={"Cache-Control": "no-cache"})
+        path = settings.frontend_dir / name
+        if not path.is_file():
+            path = settings.frontend_dir / "verify.html"
+        return FileResponse(path, headers={"Cache-Control": "no-cache"})
     return handler
 
 

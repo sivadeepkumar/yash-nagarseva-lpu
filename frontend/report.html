@@ -3,17 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NagarSeva · Report a problem</title>
+  <title>CivicAI · Report a problem</title>
   <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand">Nagar<span>Seva</span></div>
+  <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
   <nav><a href="/track">My complaints</a><a href="#" onclick="NS.logout()">Log out</a></nav>
 </header>
 <main>
-  <h1>Report a problem</h1>
+  <p class="eyebrow">New complaint</p>
+  <h1>Report a <em>problem</em></h1>
   <p class="lead" style="margin-bottom:10px">Three things. Our AI works out which department should fix it.</p>
   <p style="margin:0 0 20px"><span class="badge" id="who">Verified ✓</span></p>
 
@@ -29,12 +32,20 @@
 
     <div class="card">
       <div class="step-label"><span class="num m">2</span> Add photo <span class="hint" style="margin:0;font-weight:400">(1–3 photos)</span></div>
-      <label class="photo-drop" for="photos" style="margin:0">
-        <svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
-        <div><b>Open camera</b><div class="hint" style="margin:0">or choose from gallery</div></div>
-      </label>
-      <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" multiple class="hidden">
+      <div class="photo-actions">
+        <button type="button" class="glass-tile" id="openCam">
+          <span class="gt-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg><span class="live"></span></span>
+          <span><b>Open camera</b><small>Take a photo right now</small></span>
+        </button>
+        <label class="glass-tile gallery" for="photos">
+          <span class="gt-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 4.5-4.5 3.5 3.5 2.5-2.5L20 19"/></svg></span>
+          <span><b>Choose from gallery</b><small>JPG, PNG or WEBP</small></span>
+        </label>
+      </div>
+      <input id="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
+      <input id="camFallback" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden">
       <div id="previews" class="previews"></div>
+      <div class="photo-count" id="photoCount" aria-live="polite"></div>
     </div>
 
     <div class="card">
@@ -59,7 +70,8 @@
 <script>
   const $ = id => document.getElementById(id);
   const msg = $("msg");
-  let files = [], lat = null, lng = null, acc = null, marker = null;
+  let files = [], caps = [], lat = null, lng = null, acc = null, marker = null;
+  const MAX_PHOTOS = 3;
 
   NS.requireLogin().then(me => { if (me) $("who").textContent = "Verified ✓ " + me.mobile_masked; });
 
@@ -91,9 +103,24 @@
     );
   };
 
-  // --- Photos ---
+  // --- Photos: live camera (browser camera, nothing leaves the phone until Submit) or gallery ---
+  function addPhoto(file, source) {
+    if (files.length >= MAX_PHOTOS) return false;
+    const cap = { source, taken_at: new Date().toISOString() };
+    // Only a position the device itself reported (the "Use my location" button) is attached, never a map tap.
+    if (source === "camera" && acc !== null && lat !== null) Object.assign(cap, { latitude: lat, longitude: lng, accuracy_m: acc });
+    files.push(file); caps.push(cap);
+    return true;
+  }
   $("photos").onchange = e => {
-    for (const f of e.target.files) if (files.length < 3) files.push(f);
+    let skipped = 0;
+    for (const f of e.target.files) if (!addPhoto(f, "gallery")) skipped++;
+    e.target.value = "";
+    if (skipped) NS.show(msg, `Only ${MAX_PHOTOS} photos can be added.`);
+    renderPreviews();
+  };
+  $("camFallback").onchange = e => {
+    for (const f of e.target.files) addPhoto(f, "camera");
     e.target.value = "";
     renderPreviews();
   };
@@ -102,11 +129,113 @@
     files.forEach((f, i) => {
       const d = document.createElement("div"); d.className = "pv";
       const img = document.createElement("img"); img.src = URL.createObjectURL(f); img.alt = "photo " + (i + 1);
-      const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Remove";
-      x.onclick = () => { files.splice(i, 1); renderPreviews(); };
-      d.append(img, x); $("previews").append(d);
+      const tag = document.createElement("span"); tag.className = "src"; tag.textContent = caps[i].source === "camera" ? "Camera" : "Gallery";
+      const x = document.createElement("button"); x.type = "button"; x.textContent = "×"; x.title = "Remove"; x.setAttribute("aria-label", "Remove photo " + (i + 1));
+      x.onclick = () => { files.splice(i, 1); caps.splice(i, 1); renderPreviews(); };
+      d.append(img, tag, x); $("previews").append(d);
     });
+    const n = files.length;
+    $("photoCount").innerHTML = Array.from({ length: MAX_PHOTOS }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("") +
+      `<span>${n ? `${n} of ${MAX_PHOTOS} photos` : "No photo yet"}</span>`;
   }
+  renderPreviews();
+
+  const Cam = {
+    stream: null, facing: "environment", el: null,
+    supported: () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    async open() {
+      NS.hide(msg);
+      if (files.length >= MAX_PHOTOS) return NS.show(msg, `You already have ${MAX_PHOTOS} photos. Remove one to take another.`);
+      // No live camera here (old browser, or page not on https): use the phone's own camera app.
+      if (!Cam.supported()) return $("camFallback").click();
+      Cam.build();
+      await Cam.start();
+    },
+    build() {
+      const el = document.createElement("div");
+      el.className = "cam"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Camera");
+      el.innerHTML = `
+        <video playsinline autoplay muted></video>
+        <div class="cam-shade"></div>
+        <div class="cam-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="cam-flash"></div>
+        <div class="cam-top">
+          <button type="button" class="cam-glass" data-close aria-label="Close camera">✕</button>
+          <span class="cam-pill cam-glass"><span class="rec"></span><span data-count></span></span>
+          <button type="button" class="cam-glass" data-flip aria-label="Switch camera">⟲</button>
+        </div>
+        <p class="cam-hint">Keep the whole problem inside the frame</p>
+        <div class="cam-bottom">
+          <div class="cam-thumbs" data-thumbs></div>
+          <button type="button" class="shutter" data-shoot aria-label="Take photo"></button>
+          <button type="button" class="done cam-glass" data-close>Done</button>
+        </div>`;
+      document.body.append(el); document.body.style.overflow = "hidden";
+      Cam.el = el;
+      el.querySelectorAll("[data-close]").forEach(b => b.onclick = Cam.close);
+      el.querySelector("[data-shoot]").onclick = Cam.shoot;
+      el.querySelector("[data-flip]").onclick = () => { Cam.facing = Cam.facing === "environment" ? "user" : "environment"; Cam.start(); };
+      el.addEventListener("keydown", e => { if (e.key === "Escape") Cam.close(); });
+      Cam.update();
+    },
+    async start() {
+      Cam.stopTracks();
+      const video = Cam.el.querySelector("video");
+      try {
+        Cam.stream = await navigator.mediaDevices.getUserMedia({
+          audio: false, video: { facingMode: { ideal: Cam.facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        });
+        video.srcObject = Cam.stream;
+        video.classList.toggle("mirror", Cam.facing === "user");
+        await video.play().catch(() => {});
+        const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+        Cam.el.querySelector("[data-flip]").style.visibility = cams.length > 1 ? "visible" : "hidden";
+        Cam.el.querySelector("[data-shoot]").focus();
+      } catch (err) {
+        const text = err && err.name === "NotAllowedError"
+          ? "Camera access was blocked. Allow the camera for this site in your browser settings, or choose a photo from the gallery."
+          : "We couldn't start the camera on this device. You can choose a photo from the gallery instead.";
+        Cam.el.querySelector("[data-shoot]").disabled = true;
+        const m = document.createElement("div"); m.className = "cam-msg cam-glass"; m.textContent = text;
+        Cam.el.append(m);
+      }
+    },
+    shoot() {
+      const video = Cam.el.querySelector("video");
+      if (!video.videoWidth || files.length >= MAX_PHOTOS) return;
+      const scale = Math.min(1, 2048 / Math.max(video.videoWidth, video.videoHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(video.videoWidth * scale); c.height = Math.round(video.videoHeight * scale);
+      const g = c.getContext("2d");
+      if (Cam.facing === "user") { g.translate(c.width, 0); g.scale(-1, 1); }
+      g.drawImage(video, 0, 0, c.width, c.height);
+      const flash = Cam.el.querySelector(".cam-flash");
+      flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
+      if (navigator.vibrate) navigator.vibrate(30);
+      c.toBlob(blob => {
+        if (!blob) return;
+        const file = new File([blob], `camera-${Date.now()}.jpg`, { type: "image/jpeg" });
+        if (!addPhoto(file, "camera")) return;
+        const t = document.createElement("img"); t.src = URL.createObjectURL(blob); t.alt = "";
+        Cam.el.querySelector("[data-thumbs]").append(t);
+        Cam.update(); renderPreviews();
+        if (files.length >= MAX_PHOTOS) setTimeout(Cam.close, 700);
+      }, "image/jpeg", 0.9);
+    },
+    update() {
+      if (!Cam.el) return;
+      Cam.el.querySelector("[data-count]").textContent = `${files.length} / ${MAX_PHOTOS} photos`;
+      Cam.el.querySelector("[data-shoot]").disabled = files.length >= MAX_PHOTOS;
+    },
+    stopTracks() { if (Cam.stream) Cam.stream.getTracks().forEach(t => t.stop()); Cam.stream = null; },
+    close() {
+      Cam.stopTracks();
+      if (Cam.el) Cam.el.remove();
+      Cam.el = null; document.body.style.overflow = "";
+      renderPreviews(); $("openCam").focus();
+    },
+  };
+  $("openCam").onclick = Cam.open;
 
   // --- Voice input (browser speech recognition, if available) ---
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -131,6 +260,7 @@
     if (acc) fd.append("accuracy_m", acc);
     if ($("landmark").value.trim()) fd.append("landmark", $("landmark").value.trim());
     files.forEach(f => fd.append("photos", f));
+    fd.append("capture_info", JSON.stringify(caps));
     const btn = $("submit"); btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> AI is reading your complaint…';
     try {
@@ -138,7 +268,7 @@
       showResult(r);
     } catch (err) {
       NS.show(msg, err.message);
-      if (err.status === 401) setTimeout(() => location.href = "/", 1200);
+      if (err.status === 401) setTimeout(() => location.href = "/verify", 1200);
     } finally { btn.disabled = false; btn.textContent = "Submit complaint"; }
   };
 

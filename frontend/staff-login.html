@@ -3,23 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NagarSeva · Staff login</title>
+  <title>CivicAI · Staff login</title>
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand">Nagar<span>Seva</span> <span style="font:500 15px system-ui;color:#E9E2D3">· Staff</span></div>
+  <a class="brand" href="/staff" aria-label="CivicAI staff portal"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span><span class="tag">Staff</span></a>
   <nav><a href="/">Citizen portal</a></nav>
 </header>
 <main style="max-width:440px">
-  <h1>Staff login</h1>
+  <p class="eyebrow">Staff portal</p>
+  <h1>Staff <em>login</em></h1>
   <p class="lead">For department admins, field workers, the triage desk and central officials.</p>
   <form class="card" id="form">
     <label for="u" style="margin-top:0">Username</label>
     <input id="u" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="p">Password</label>
-    <input id="p" type="password" autocomplete="current-password" required
-           style="width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--paper)">
+    <input id="p" type="password" autocomplete="current-password" required>
     <div id="msg" class="alert hidden"></div>
     <button class="full secondary" id="go" style="margin-top:18px">Log in</button>
   </form>

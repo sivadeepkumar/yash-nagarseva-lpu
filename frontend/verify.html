@@ -3,16 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NagarSeva · Verify yourself</title>
+  <title>CivicAI · Verify yourself</title>
+  <link rel="icon" type="image/png" href="/assets/brand/favicon.png">
+  <meta name="theme-color" content="#F4F6F1">
   <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand">Nagar<span>Seva</span></div>
-  <nav><a href="/track">My complaints</a></nav>
+  <a class="brand" href="/" aria-label="CivicAI by NagarSeva, home"><img src="/assets/brand/civicai-mark.webp" alt="" width="28" height="34"><span class="wm"><b>Civic<i>AI</i></b><small>by NagarSeva</small></span></a>
+  <nav><a href="/track">My complaints</a><a href="/staff">Staff login</a></nav>
 </header>
 <main>
-  <h1>Verify yourself</h1>
+  <p class="eyebrow">Citizen verification</p>
+  <h1>Verify <em>yourself</em></h1>
   <p class="lead">Only verified citizens can report a problem. This takes one minute, once.</p>
 
   <div class="card">
@@ -38,7 +41,6 @@
     </div>
     <div id="msg" class="alert hidden"></div>
   </div>
-  <p class="hint" style="text-align:right"><a href="/staff" style="color:var(--blue)">Staff login →</a></p>
   <p class="hint">Demo build: OTP is shown on screen and Aadhaar is checked for format only. Real SMS and UIDAI checks will be connected after government approval.</p>
 </main>
 <script src="/assets/app.js"></script>

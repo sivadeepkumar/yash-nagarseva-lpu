@@ -38,8 +38,8 @@ const NS = {
     TRANSFERRED: "Moved to the right department.",
   },
   async requireLogin() {
-    if (!NS.getToken()) { location.href = "/"; return null; }
-    try { return await NS.api("/api/me"); } catch { location.href = "/"; return null; }
+    if (!NS.getToken()) { location.href = "/verify"; return null; }
+    try { return await NS.api("/api/me"); } catch { location.href = "/verify"; return null; }
   },
   logout() { NS.clearToken(); location.href = "/"; },
 };
