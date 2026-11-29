@@ -31,9 +31,27 @@ Install on a phone: copy the APK to the phone (or `adb install`) and allow "inst
 The phone must be on the same Wi-Fi as the server. The server address can also be changed in the app
 (**Settings → Server address**), so one APK works for any server.
 
-> The test APK is signed with the debug key and allows plain `http://` so it can talk to a computer on the
-> local Wi-Fi. For a store release: create a release key, serve the API over HTTPS, and remove
-> `android:usesCleartextTraffic` from `android/app/src/main/AndroidManifest.xml`.
+### Signing key (needed for Google sign-in and for updates)
+
+APKs are signed with a fixed internal key: `android/app/nagarseva-internal.jks` + `android/key.properties`
+(both git-ignored; **back them up**, e.g. in a password manager). If they are missing, Gradle falls back to a
+throwaway debug key: the app still builds, but Google sign-in will not work and phones will refuse to update over
+an older install. Phones that have an APK from before 2026-11-29 (random key) must uninstall it once.
+
+Current key fingerprints (add both to the Firebase Android app `com.nagarseva.app` → **Add fingerprint**):
+
+```
+SHA-1:   40:97:34:FC:9F:54:5F:F6:2A:AE:7A:54:3D:D3:63:8C:78:50:9E:A3
+SHA-256: A9:3B:79:08:94:29:69:29:0A:81:EB:28:35:86:97:D3:49:43:26:CB:25:36:4A:40:63:45:D9:CA:B4:FD:B6:C5
+```
+
+Someone building on another computer needs a copy of these two files (or their own key, whose SHA-1 must then be
+added too). "Continue with Google" appears in the app only when the server has `GOOGLE_CLIENT_ID` set (see the
+main README, section 6b).
+
+> The test APK allows plain `http://` so it can talk to a computer on the local Wi-Fi. For a store release: use a
+> Play upload key, serve the API over HTTPS, and remove `android:usesCleartextTraffic` from
+> `android/app/src/main/AndroidManifest.xml`.
 
 ## iOS (needs a Mac with Xcode; Apple does not allow iOS builds in Docker)
 

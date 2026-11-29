@@ -13,7 +13,7 @@ The work is split into 3 phases:
 
 | Phase | Meaning | Status |
 |---|---|---|
-| 1 | Citizen verification: mobile OTP + Aadhaar number with consent | DONE (demo mode) |
+| 1 | Citizen sign-in: **Google** (real) or mobile OTP + Aadhaar number with consent (demo mode) | DONE |
 | 2 | Complaint (3 fields) → AI analysis → metadata JSON → duplicate check → route to one department inbox | DONE |
 | 3 | Department admin reviews (genuine or not), assigns, resolves with "after" photo, updates status; triage desk; transfers; citizen timeline + reopen | DONE |
 | + | Central monitoring dashboard for senior officials (`/central`) | DONE |
@@ -29,7 +29,11 @@ The work is split into 3 phases:
   `s3://grievance-images/YYYY/MM/IMG-XXXXXXXXXX.jpg` (re-encoded JPEG, EXIF stripped). `STORAGE_BACKEND=local` keeps the
   old `images/YYYY/MM/...` files. Never served publicly; only through endpoints that check who is asking.
 - **Migrations:** Alembic (`backend/migrations`), run automatically by `init_db()` on start-up.
-  `0001_baseline` = schema before Phase 3, `0002_phase3`. A test checks models == migrations.
+  `0001_baseline` = schema before Phase 3, `0002_phase3`, `0003_mobile`, `0004_google_signin`. A test checks models == migrations.
+- **Citizen Google sign-in** (2026-11-29, user's decision): Google Identity Services button on `/verify` (script
+  loaded only when `GOOGLE_CLIENT_ID` is set), `google_sign_in` 7.x in the app (`serverClientId` = same web Client ID,
+  read from `GET /api/auth/config`). Server checks the ID token with `google-auth` (`auth.verify_google_token`), stores
+  `google_sub` + masked email only. No client secret, no redirect flow.
 - **Staff auth:** argon2 password hashes, httpOnly SameSite=Strict cookie `ns_staff` (only its SHA-256 is stored),
   writes need header `X-Requested-With: nagarseva`. Lockout after 5 wrong passwords (15 min).
 - **Frontend (app pages):** plain HTML + CSS + vanilla JS in `frontend/`, served by FastAPI. No build step.
@@ -106,7 +110,7 @@ docker compose -f docker-compose.test.yml run --rm tests      # mounts ./backend
 docker compose -f docker-compose.test.yml down -v
 ```
 
-All backend tests pass (31). Mobile: `cd mobile && ./flutter.sh test`. **Keep them passing and add tests for every new feature.** Frontend files are copied into the
+All backend tests pass (38). Mobile: `cd mobile && ./flutter.sh test` (9). **Keep them passing and add tests for every new feature.** Frontend files are copied into the
 `api` image, so run `docker compose up -d --build api` after changing them.
 
 Make a test Aadhaar number:
@@ -116,7 +120,7 @@ Make a test Aadhaar number:
 
 | Table | Purpose / key columns |
 |---|---|
-| `citizens` | citizen_ref (CIT-00001), mobile, mobile_masked, mobile_otp_verified, aadhaar_verified, aadhaar_vault_token |
+| `citizens` | citizen_ref (CIT-00001), mobile, mobile_masked (both NULL for Google-only citizens), mobile_otp_verified, aadhaar_verified, aadhaar_vault_token, sign_in_method (`mobile`/`google`), google_sub (unique), email_masked, google_verified |
 | `aadhaar_vault` | DEMO vault: token + HMAC of Aadhaar (never the number). Enforces one Aadhaar ↔ one mobile |
 | `otp_challenges` | mobile, otp_hash (HMAC), expires_at, attempts, used |
 | `sessions` | bearer token → citizen_id, expires_at |
@@ -167,8 +171,11 @@ complaints with a pending transfer), CENTRAL_ADMIN (read all; only acts on trans
 
 ## 6. Business rules: do not break these
 
-1. **Only verified citizens** (mobile OTP + Aadhaar verified) can file complaints. Returning users log in with OTP only.
+1. **Only signed-in citizens** can file complaints: either mobile OTP + Aadhaar verified (returning users log in with OTP
+   only), **or** a Google account with a verified email (`auth.is_verified`). Changed by the user on 2026-11-29:
+   Google alone is enough, no Aadhaar needed. Staff see which one ("Verified ✓ (OTP + Aadhaar)" vs "Google account ✓").
 2. **Aadhaar number is never stored or logged** anywhere except as an HMAC in `aadhaar_vault`. Admins only ever see "Verified ✓". Never return `aadhaar_vault_token` to citizens (see `citizen_view`).
+   For Google citizens store only `google_sub` and `email_masked`, never the full email or tokens; never return `google_sub`.
 3. **AI suggests, rules decide, humans confirm.** AI never rejects a complaint. Low confidence (< `AUTO_ASSIGN_MIN_CONFIDENCE`, default 0.70), unclear category, photo/text mismatch, legitimacy RED, or AI unavailable → `NEEDS_TRIAGE`.
 4. **Duplicate rule:** same category AND within `DUPLICATE_RADIUS_M` (100 m) AND original in OPEN_STATUSES. Duplicates link to the master, send **no** new department alert, increase `reporter_count` (severity bumps at 3 and 6).
 5. **One owner department per complaint, always.** Only the owner's inbox is notified. A department can only read its own complaints (enforced server-side, never only in the UI).
@@ -180,8 +187,10 @@ complaints with a pending transfer), CENTRAL_ADMIN (read all; only acts on trans
 
 Citizen (Bearer token from `/api/auth/verify`):
 - `POST /api/auth/request-otp {mobile}` → `{sent, mobile_masked, needs_aadhaar, demo_otp?}`
-- `POST /api/auth/verify {mobile, otp, aadhaar?, consent}` → `{token, citizen_ref, mobile_masked, verified}`
-- `GET /api/me`
+- `POST /api/auth/verify {mobile, otp, aadhaar?, consent}` → `{token, citizen_ref, sign_in_method, mobile_masked, email_masked, contact_masked, verified}`
+- `GET /api/auth/config` → `{google_client_id (null = Google off), otp_demo_mode}`
+- `POST /api/auth/google {credential}` (Google ID token) → same as verify; 401 bad/unverified token, 404 when Google is off
+- `GET /api/me` (same fields as verify, without token)
 - `POST /api/complaints` (multipart: description, latitude, longitude, accuracy_m?, landmark?, photos[1..3]) → metadata (citizen view)
 - `GET /api/complaints`, `GET /api/complaints/{id}` → citizen view + `timeline, rejection_reason, resolution_note, after_images, can_reopen, reopen_until, sla_deadline`
 - `POST /api/complaints/{id}/reopen {reason}` (on a duplicate it reopens the master)
@@ -209,7 +218,8 @@ Pages: `/` (landing), `/verify`, `/report`, `/track`, `/staff`, `/admin`, `/cent
 OTP_DEMO_MODE, OTP_TTL_S, OTP_MAX_ATTEMPTS, OTP_MAX_PER_HOUR, SESSION_TTL_H, DUPLICATE_RADIUS_M,
 AUTO_ASSIGN_MIN_CONFIDENCE, REUSED_PHOTO_MAX_HAMMING, AFTER_PHOTO_MAX_HAMMING, MAX_IMAGES, MAX_IMAGE_MB, DEPARTMENT_API_KEYS,
 STORAGE_BACKEND, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_SECURE, S3_REGION, STAFF_SESSION_TTL_H,
-STAFF_COOKIE_SECURE, STAFF_MAX_FAILED_LOGINS, STAFF_LOCK_MINUTES, SEED_DEMO_STAFF, DEMO_STAFF_PASSWORD, SLA_HOURS, REOPEN_WINDOW_DAYS`.
+STAFF_COOKIE_SECURE, STAFF_MAX_FAILED_LOGINS, STAFF_LOCK_MINUTES, SEED_DEMO_STAFF, DEMO_STAFF_PASSWORD, SLA_HOURS, REOPEN_WINDOW_DAYS,
+GOOGLE_CLIENT_ID` (OAuth "Web application" client from the Google Cloud project behind Firebase `nagarseva-5952b`; setup in README 6b).
 docker-compose sets `DATABASE_URL`, `STORAGE_BACKEND=s3`, `S3_ENDPOINT=minio:9000` for the api.
 `settings` is created at import time, so tests must set env vars in `conftest.py` before importing the app.
 
@@ -251,7 +261,7 @@ Known limits / ideas (ask before starting):
 
 ## 10b. Mobile app (Flutter, `mobile/`)
 
-One app, two modes: **citizen** (verify, report, my complaints, reopen) and **field worker** (token login, my jobs,
+One app, two modes: **citizen** (sign in with Google or OTP + Aadhaar, report, my complaints, reopen) and **field worker** (token login, my jobs,
 start, resolve with after photo, offline queue). Admin/triage/central stay on the web. Decisions (2026-11-28):
 internal testing only (APK + TestFlight later), app id `com.nagarseva.app`, languages en/hi/te, push built but OFF
 now ON (Firebase project `nagarseva-5952b` on the owner's personal Gmail; app config in git-ignored `mobile/push.json`, server key in git-ignored `secrets/firebase-service-account.json`), server address set at build (`--dart-define=API_BASE=...`) and editable
@@ -270,6 +280,11 @@ Backend support added for the app:
   taken_at) on `POST /api/complaints` and `/resolve`. Stored as `images[].app_capture` /
   `review.after_photo_capture`, used for the photo-distance check when EXIF GPS is missing. App-reported, never proof.
 - `CORS_ORIGINS` (optional, only to preview the app in a browser).
+
+Signing: APKs use a fixed git-ignored key (`mobile/android/key.properties` + `android/app/nagarseva-internal.jks`,
+created 2026-11-29, SHA-1 in `mobile/README.md`). Google sign-in on Android depends on that SHA-1 being added to the
+Firebase Android app. Without the files Gradle falls back to a throwaway debug key. Never commit them.
+Web Google button only works on `http://localhost` or `https://` origins (Google's rule); the app works on any address.
 
 Offline rule: the app queues `start` / `resolve`, re-reads the job before sending, retries once on a pure version
 bump, and shows any other refusal to the worker ("Not sent"). Never weaken the server's checks for the app.
