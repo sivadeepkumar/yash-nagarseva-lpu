@@ -26,7 +26,7 @@ void main() {
     expect(find.text('मैं फ़ील्ड कर्मचारी हूँ'), findsOneWidget);
   });
 
-  testWidgets('citizen verify screen opens and checks the mobile number', (tester) async {
+  testWidgets('citizen sign-in is Google only, no phone number', (tester) async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(NagarSevaApp(state: await AppState.load()));
@@ -34,11 +34,12 @@ void main() {
     await tester.tap(find.text('Report a problem'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
-    // no server in tests, so no Google Client ID: the Google button stays hidden
+    expect(find.text('Your Google account'), findsOneWidget);
+    // no server in tests, so no Google Client ID: no Google button, a clear message instead
     expect(find.text('Continue with Google'), findsNothing);
-    await tester.enterText(find.byType(TextField).first, '12345');
-    await tester.tap(find.text('Send OTP'));
-    await tester.pumpAndSettle();
-    expect(find.text('Enter a valid 10-digit mobile number.'), findsOneWidget);
+    expect(find.textContaining('Sign-in is not set up yet'), findsOneWidget);
+    // the phone number / OTP step is gone
+    expect(find.text('Send OTP'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
   });
 }

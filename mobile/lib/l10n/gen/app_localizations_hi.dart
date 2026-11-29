@@ -69,27 +69,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get verifyLead =>
-      'अपने Google खाते या मोबाइल नंबर से साइन इन करें। इसमें एक बार, एक मिनट लगता है।';
-
-  @override
-  String get mobileNumber => 'मोबाइल नंबर';
-
-  @override
-  String get mobileInvalid => 'सही 10 अंकों का मोबाइल नंबर डालें।';
-
-  @override
-  String get sendOtp => 'OTP भेजें';
-
-  @override
-  String get resendOtp => 'फिर भेजें';
-
-  @override
-  String get enterOtp => 'OTP डालें';
-
-  @override
-  String demoOtp(String otp) {
-    return 'डेमो मोड: आपका OTP $otp है';
-  }
+      'अपने Google खाते से साइन इन करें। पहली बार हम आपका आधार भी जाँचते हैं। इसमें एक बार, एक मिनट लगता है।';
 
   @override
   String get aadhaarNumber => 'आधार नंबर';
@@ -109,7 +89,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String get consentNeeded => 'कृपया सहमति वाले बॉक्स पर टिक करें।';
 
   @override
-  String get verifyContinue => 'साइन इन करें और आगे बढ़ें';
+  String get verifyContinue => 'पुष्टि करें और आगे बढ़ें';
 
   @override
   String get reportTitle => 'समस्या दर्ज करें';
@@ -435,9 +415,24 @@ class AppLocalizationsHi extends AppLocalizations {
       'हम आपके Google खाते का उपयोग केवल साइन इन के लिए करते हैं।';
 
   @override
-  String get orUseMobile => 'या अपना मोबाइल नंबर इस्तेमाल करें';
+  String get googleFailed =>
+      'Google साइन-इन नहीं हुआ। कृपया फिर से कोशिश करें।';
 
   @override
-  String get googleFailed =>
-      'Google साइन-इन नहीं हुआ। फिर से कोशिश करें या मोबाइल नंबर इस्तेमाल करें।';
+  String get googleStep => 'आपका Google खाता';
+
+  @override
+  String get aadhaarStep => 'आधार नंबर (केवल पहली बार)';
+
+  @override
+  String get googleThenAadhaar =>
+      'Google खाता ✓  अब अपना आधार पुष्टि करें (केवल इस बार)।';
+
+  @override
+  String get signInNotReady =>
+      'साइन-इन अभी तैयार नहीं है, या सर्वर से संपर्क नहीं हो पा रहा। सेटिंग्स → सर्वर पता जाँचें।';
+
+  @override
+  String get aadhaarDemoNote =>
+      'डेमो बिल्ड: आधार केवल फ़ॉर्मेट के लिए जाँचा जाता है।';
 }

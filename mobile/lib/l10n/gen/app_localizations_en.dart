@@ -70,27 +70,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get verifyLead =>
-      'Use your Google account or your mobile number. It takes one minute, once.';
-
-  @override
-  String get mobileNumber => 'Mobile number';
-
-  @override
-  String get mobileInvalid => 'Enter a valid 10-digit mobile number.';
-
-  @override
-  String get sendOtp => 'Send OTP';
-
-  @override
-  String get resendOtp => 'Resend';
-
-  @override
-  String get enterOtp => 'Enter OTP';
-
-  @override
-  String demoOtp(String otp) {
-    return 'Demo mode: your OTP is $otp';
-  }
+      'Sign in with your Google account. The first time, we also confirm your Aadhaar. It takes one minute, once.';
 
   @override
   String get aadhaarNumber => 'Aadhaar number';
@@ -110,7 +90,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consentNeeded => 'Please tick the consent box.';
 
   @override
-  String get verifyContinue => 'Sign in & continue';
+  String get verifyContinue => 'Confirm & continue';
 
   @override
   String get reportTitle => 'Report a problem';
@@ -438,9 +418,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get googleHint => 'We only use your Google account to sign you in.';
 
   @override
-  String get orUseMobile => 'or use your mobile number';
+  String get googleFailed => 'Google sign-in did not work. Please try again.';
 
   @override
-  String get googleFailed =>
-      'Google sign-in did not work. Try again or use your mobile number.';
+  String get googleStep => 'Your Google account';
+
+  @override
+  String get aadhaarStep => 'Aadhaar number (first time only)';
+
+  @override
+  String get googleThenAadhaar =>
+      'Google account ✓  Now confirm your Aadhaar (only this once).';
+
+  @override
+  String get signInNotReady =>
+      'Sign-in is not set up yet, or the server cannot be reached. Check Settings → Server address.';
+
+  @override
+  String get aadhaarDemoNote =>
+      'Demo build: Aadhaar is checked for format only.';
 }

@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../core/api.dart';
 import '../core/app_state.dart';
 import '../core/push.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-/// Citizen sign-in: "Continue with Google" (shown when the server has a Google Client ID), or
-/// mobile OTP + Aadhaar (with consent). Returning mobile citizens need only the OTP.
+/// Citizen sign-in: "Continue with Google", then (first time only) Aadhaar number with consent.
+/// There is no phone number / OTP step.
 class VerifyScreen extends StatefulWidget {
   const VerifyScreen({super.key});
   @override
@@ -17,12 +18,9 @@ class VerifyScreen extends StatefulWidget {
 }
 
 class _VerifyScreenState extends State<VerifyScreen> {
-  final _mobile = TextEditingController();
-  final _otp = TextEditingController();
   final _aadhaar = TextEditingController();
-  bool _otpSent = false, _needsAadhaar = true, _consent = false, _busy = false;
-  String? _demoOtp, _error, _googleError;
-  bool _googleReady = false;
+  bool _googleReady = false, _loading = true, _needsAadhaar = false, _consent = false, _busy = false;
+  String? _idToken, _error;
   static String? _googleInitFor; // GoogleSignIn.initialize may run only once per app start
 
   @override
@@ -31,87 +29,75 @@ class _VerifyScreenState extends State<VerifyScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadGoogle());
   }
 
-  /// Ask our server for its Google Client ID; no ID means Google sign-in is off.
+  /// Ask our server for its Google Client ID; without it nobody can sign in.
   Future<void> _loadGoogle() async {
     try {
       final cfg = await NagarSevaApp.services(context).api.get('/api/auth/config');
       final id = cfg['google_client_id'];
-      if (id is! String || id.isEmpty) return;
-      if (_googleInitFor == null) {
-        await GoogleSignIn.instance.initialize(serverClientId: id);
-        _googleInitFor = id;
+      if (id is String && id.isNotEmpty) {
+        if (_googleInitFor == null) {
+          await GoogleSignIn.instance.initialize(serverClientId: id);
+          _googleInitFor = id;
+        }
+        _googleReady = _googleInitFor == id && GoogleSignIn.instance.supportsAuthenticate();
       }
-      if (_googleInitFor != id || !GoogleSignIn.instance.supportsAuthenticate()) return;
-      if (mounted) setState(() => _googleReady = true);
     } catch (_) {
-      // server unreachable or Google not set up on this phone: the mobile number way still works
+      // server unreachable or Google not available on this phone: shown below
     }
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _google() async {
     final l = tr(context);
-    setState(() { _busy = true; _googleError = null; _error = null; });
-    final services = NagarSevaApp.services(context);
-    final state = AppScope.read(context);
+    setState(() { _busy = true; _error = null; });
     try {
       final account = await GoogleSignIn.instance.authenticate();
-      final idToken = account.authentication.idToken;
-      if (idToken == null) throw const GoogleSignInException(code: GoogleSignInExceptionCode.unknownError);
-      final r = await services.api.post('/api/auth/google', {'credential': idToken});
-      await state.signIn(AppMode.citizen, r['token'], r['citizen_ref']);
-      Push.register(services.api, state);
-      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      _idToken = account.authentication.idToken;
+      if (_idToken == null) throw const GoogleSignInException(code: GoogleSignInExceptionCode.unknownError);
+      if (mounted) await _send();
     } on GoogleSignInException catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _googleError = e.code == GoogleSignInExceptionCode.canceled ? null : l.googleFailed;
+          _error = e.code == GoogleSignInExceptionCode.canceled ? null : l.googleFailed;
         });
       }
-    } catch (e) {
-      if (mounted) setState(() { _busy = false; _googleError = errorText(context, e); });
     }
   }
 
-  Future<void> _sendOtp() async {
+  Future<void> _confirmAadhaar() async {
     final l = tr(context);
-    final m = _mobile.text.trim();
-    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(m)) return setState(() => _error = l.mobileInvalid);
+    final a = _aadhaar.text.replaceAll(RegExp(r'\D'), '');
+    if (a.length != 12) return setState(() => _error = l.aadhaarInvalid);
+    if (!_consent) return setState(() => _error = l.consentNeeded);
     setState(() { _busy = true; _error = null; });
-    try {
-      final r = await NagarSevaApp.services(context).api.post('/api/auth/request-otp', {'mobile': m});
-      setState(() {
-        _otpSent = true;
-        _needsAadhaar = r['needs_aadhaar'] == true;
-        _demoOtp = r['demo_otp'];
-      });
-    } catch (e) {
-      setState(() => _error = errorText(context, e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    await _send(aadhaar: a);
   }
 
-  Future<void> _verify() async {
-    final l = tr(context);
-    final body = <String, dynamic>{'mobile': _mobile.text.trim(), 'otp': _otp.text.trim()};
-    if (_needsAadhaar) {
-      final a = _aadhaar.text.replaceAll(RegExp(r'\D'), '');
-      if (a.length != 12) return setState(() => _error = l.aadhaarInvalid);
-      if (!_consent) return setState(() => _error = l.consentNeeded);
-      body['aadhaar'] = a;
-      body['consent'] = true;
-    }
-    setState(() { _busy = true; _error = null; });
+  /// Step 1 (Google token only) or step 2 (same token + Aadhaar + consent).
+  Future<void> _send({String? aadhaar}) async {
     final services = NagarSevaApp.services(context);
     final state = AppScope.read(context);
     try {
-      final r = await services.api.post('/api/auth/verify', body);
+      final body = <String, dynamic>{'credential': _idToken};
+      if (aadhaar != null) body.addAll({'aadhaar': aadhaar, 'consent': true});
+      final r = await services.api.post('/api/auth/google', body);
+      if (r['needs_aadhaar'] == true) {
+        if (mounted) setState(() { _needsAadhaar = true; _busy = false; });
+        return;
+      }
+      _idToken = null;
       await state.signIn(AppMode.citizen, r['token'], r['citizen_ref']);
       Push.register(services.api, state);
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
-      if (mounted) setState(() { _error = errorText(context, e); _busy = false; });
+      if (!mounted) return;
+      final expired = e is ApiException && e.status == 401; // Google token too old: start again
+      setState(() {
+        _error = errorText(context, e);
+        _busy = false;
+        if (expired) { _idToken = null; _needsAadhaar = false; }
+      });
     }
   }
 
@@ -123,93 +109,57 @@ class _VerifyScreenState extends State<VerifyScreen> {
       body: ListView(padding: const EdgeInsets.all(20), children: [
         Text(l.verifyLead, style: const TextStyle(color: NS.muted, fontSize: 15.5)),
         const SizedBox(height: 18),
-        if (_googleReady) ...[
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(52),
-              backgroundColor: Colors.white,
-              foregroundColor: NS.ink,
-              side: const BorderSide(color: NS.line),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: _busy ? null : _google,
-            icon: const Text('G', style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.w800, fontSize: 20)),
-            label: Text(l.googleContinue, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
-          ),
-          const SizedBox(height: 6),
-          Text(l.googleHint, textAlign: TextAlign.center, style: const TextStyle(color: NS.muted, fontSize: 13)),
-          if (_googleError != null) Note(_googleError!, color: NS.red, icon: Icons.error_outline),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(children: [
-              const Expanded(child: Divider(color: NS.line)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(l.orUseMobile, style: const TextStyle(color: NS.muted, fontSize: 13)),
-              ),
-              const Expanded(child: Divider(color: NS.line)),
-            ]),
-          ),
-        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              StepLabel(1, l.mobileNumber),
-              Row(children: [
-                Expanded(
-                  child: TextField(
-                    controller: _mobile,
-                    keyboardType: TextInputType.phone,
-                    maxLength: 10,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(prefixText: '+91 ', counterText: ''),
-                    autofillHints: const [AutofillHints.telephoneNumberNational],
+              StepLabel(1, l.googleStep),
+              if (_loading)
+                const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator()))
+              else if (!_googleReady)
+                Note(l.signInNotReady, color: NS.mustard, icon: Icons.info_outline)
+              else if (_needsAadhaar)
+                Note(l.googleThenAadhaar, icon: Icons.check_circle_outline)
+              else ...[
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    backgroundColor: Colors.white,
+                    foregroundColor: NS.ink,
+                    side: const BorderSide(color: NS.line),
+                    shape: const StadiumBorder(),
                   ),
+                  onPressed: _busy ? null : _google,
+                  icon: const Text('G',
+                      style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.w800, fontSize: 20)),
+                  label: Text(l.googleContinue, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5)),
                 ),
-                const SizedBox(width: 10),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(110, 50)),
-                  onPressed: _busy ? null : _sendOtp,
-                  child: Text(_otpSent ? l.resendOtp : l.sendOtp),
-                ),
-              ]),
-              if (_demoOtp != null) Note(l.demoOtp(_demoOtp!), color: NS.mustard, icon: Icons.info_outline),
-              if (_otpSent) ...[
+                const SizedBox(height: 6),
+                Text(l.googleHint, textAlign: TextAlign.center, style: const TextStyle(color: NS.muted, fontSize: 13)),
+              ],
+              if (_needsAadhaar) ...[
                 const SizedBox(height: 14),
-                StepLabel(2, l.enterOtp),
+                StepLabel(2, l.aadhaarStep),
                 TextField(
-                  controller: _otp,
+                  controller: _aadhaar,
                   keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(counterText: ''),
-                  autofillHints: const [AutofillHints.oneTimeCode],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12),
+                    _AadhaarSpaces()],
+                  decoration: const InputDecoration(hintText: 'XXXX XXXX XXXX'),
                 ),
-                if (_needsAadhaar) ...[
-                  const SizedBox(height: 14),
-                  StepLabel(3, l.aadhaarNumber),
-                  TextField(
-                    controller: _aadhaar,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12),
-                      _AadhaarSpaces()],
-                    decoration: const InputDecoration(hintText: 'XXXX XXXX XXXX'),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(l.aadhaarHint, style: const TextStyle(color: NS.muted, fontSize: 13)),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _consent,
-                    onChanged: (v) => setState(() => _consent = v ?? false),
-                    title: Text(l.consent, style: const TextStyle(fontSize: 14)),
-                  ),
-                ],
+                const SizedBox(height: 6),
+                Text(l.aadhaarHint, style: const TextStyle(color: NS.muted, fontSize: 13)),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _consent,
+                  onChanged: (v) => setState(() => _consent = v ?? false),
+                  title: Text(l.consent, style: const TextStyle(fontSize: 14)),
+                ),
                 const SizedBox(height: 8),
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: NS.forest),
-                  onPressed: _busy ? null : _verify,
+                  onPressed: _busy ? null : _confirmAadhaar,
                   child: Text(l.verifyContinue),
                 ),
               ],
@@ -217,6 +167,8 @@ class _VerifyScreenState extends State<VerifyScreen> {
             ]),
           ),
         ),
+        const SizedBox(height: 10),
+        Text(l.aadhaarDemoNote, style: const TextStyle(color: NS.muted, fontSize: 12.5)),
       ]),
     );
   }

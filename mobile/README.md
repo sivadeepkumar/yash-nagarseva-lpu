@@ -4,7 +4,7 @@ One app, two modes:
 
 | Mode | Who | What they can do |
 |---|---|---|
-| **Citizen** | Public | Verify once (mobile OTP + Aadhaar with consent) → report a problem (description, 1–3 photos, location) → *My complaints*: timeline, after photo, reopen within 7 days |
+| **Citizen** | Public | Sign in with Google (+ Aadhaar with consent, first time only) → report a problem (description, 1–3 photos, location) → *My complaints*: timeline, after photo, reopen within 7 days |
 | **Field worker** | Municipal staff (`FIELD_WORKER` accounts) | Log in → *My jobs* → start work on site → mark resolved with an "after" photo. Works **offline**: actions wait on the phone and are sent when the signal is back |
 
 Department admins, the triage desk and the central dashboard stay on the web portal.
@@ -89,7 +89,7 @@ fixed, not accepted, reopened, closed); field workers get one for each new job. 
 
 | App feature | API |
 |---|---|
-| Citizen verify | `POST /api/auth/request-otp`, `POST /api/auth/verify` → bearer token |
+| Citizen sign-in | `GET /api/auth/config`, `POST /api/auth/google` (then again with aadhaar + consent if `needs_aadhaar`) → bearer token |
 | Report | `POST /api/complaints` (multipart) + `capture_info` (GPS and time stamped by the app camera) |
 | My complaints / reopen | `GET /api/complaints`, `POST /api/complaints/{id}/reopen` |
 | Worker login | `POST /api/staff/token-login` (field workers only) → bearer token |

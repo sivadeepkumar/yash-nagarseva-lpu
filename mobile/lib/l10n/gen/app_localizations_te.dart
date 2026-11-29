@@ -72,27 +72,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get verifyLead =>
-      'మీ Google ఖాతా లేదా మొబైల్ నంబర్‌తో సైన్ ఇన్ చేయండి. ఇది ఒక్కసారి, ఒక నిమిషం పడుతుంది.';
-
-  @override
-  String get mobileNumber => 'మొబైల్ నంబర్';
-
-  @override
-  String get mobileInvalid => 'సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.';
-
-  @override
-  String get sendOtp => 'OTP పంపండి';
-
-  @override
-  String get resendOtp => 'మళ్లీ పంపండి';
-
-  @override
-  String get enterOtp => 'OTP ఇవ్వండి';
-
-  @override
-  String demoOtp(String otp) {
-    return 'డెమో మోడ్: మీ OTP $otp';
-  }
+      'మీ Google ఖాతాతో సైన్ ఇన్ చేయండి. మొదటిసారి మీ ఆధార్‌ను కూడా ధృవీకరిస్తాము. ఇది ఒక్కసారి, ఒక నిమిషం పడుతుంది.';
 
   @override
   String get aadhaarNumber => 'ఆధార్ నంబర్';
@@ -112,7 +92,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get consentNeeded => 'దయచేసి అంగీకార పెట్టెను టిక్ చేయండి.';
 
   @override
-  String get verifyContinue => 'సైన్ ఇన్ చేసి కొనసాగండి';
+  String get verifyContinue => 'నిర్ధారించి కొనసాగండి';
 
   @override
   String get reportTitle => 'సమస్యను నమోదు చేయండి';
@@ -440,9 +420,24 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ Google ఖాతాను సైన్ ఇన్ కోసం మాత్రమే ఉపయోగిస్తాము.';
 
   @override
-  String get orUseMobile => 'లేదా మీ మొబైల్ నంబర్ ఉపయోగించండి';
+  String get googleFailed =>
+      'Google సైన్-ఇన్ పని చేయలేదు. దయచేసి మళ్ళీ ప్రయత్నించండి.';
 
   @override
-  String get googleFailed =>
-      'Google సైన్-ఇన్ పని చేయలేదు. మళ్ళీ ప్రయత్నించండి లేదా మొబైల్ నంబర్ ఉపయోగించండి.';
+  String get googleStep => 'మీ Google ఖాతా';
+
+  @override
+  String get aadhaarStep => 'ఆధార్ నంబర్ (మొదటిసారి మాత్రమే)';
+
+  @override
+  String get googleThenAadhaar =>
+      'Google ఖాతా ✓  ఇప్పుడు మీ ఆధార్‌ను నిర్ధారించండి (ఈ ఒక్కసారి మాత్రమే).';
+
+  @override
+  String get signInNotReady =>
+      'సైన్-ఇన్ ఇంకా సిద్ధంగా లేదు, లేదా సర్వర్ అందుబాటులో లేదు. సెట్టింగ్స్ → సర్వర్ చిరునామా చూడండి.';
+
+  @override
+  String get aadhaarDemoNote =>
+      'డెమో బిల్డ్: ఆధార్ ఫార్మాట్ మాత్రమే తనిఖీ చేయబడుతుంది.';
 }

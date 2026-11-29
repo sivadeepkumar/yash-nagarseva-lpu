@@ -217,44 +217,8 @@ abstract class AppLocalizations {
   /// No description provided for @verifyLead.
   ///
   /// In en, this message translates to:
-  /// **'Use your Google account or your mobile number. It takes one minute, once.'**
+  /// **'Sign in with your Google account. The first time, we also confirm your Aadhaar. It takes one minute, once.'**
   String get verifyLead;
-
-  /// No description provided for @mobileNumber.
-  ///
-  /// In en, this message translates to:
-  /// **'Mobile number'**
-  String get mobileNumber;
-
-  /// No description provided for @mobileInvalid.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a valid 10-digit mobile number.'**
-  String get mobileInvalid;
-
-  /// No description provided for @sendOtp.
-  ///
-  /// In en, this message translates to:
-  /// **'Send OTP'**
-  String get sendOtp;
-
-  /// No description provided for @resendOtp.
-  ///
-  /// In en, this message translates to:
-  /// **'Resend'**
-  String get resendOtp;
-
-  /// No description provided for @enterOtp.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter OTP'**
-  String get enterOtp;
-
-  /// No description provided for @demoOtp.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo mode: your OTP is {otp}'**
-  String demoOtp(String otp);
 
   /// No description provided for @aadhaarNumber.
   ///
@@ -289,7 +253,7 @@ abstract class AppLocalizations {
   /// No description provided for @verifyContinue.
   ///
   /// In en, this message translates to:
-  /// **'Sign in & continue'**
+  /// **'Confirm & continue'**
   String get verifyContinue;
 
   /// No description provided for @reportTitle.
@@ -886,17 +850,41 @@ abstract class AppLocalizations {
   /// **'We only use your Google account to sign you in.'**
   String get googleHint;
 
-  /// No description provided for @orUseMobile.
-  ///
-  /// In en, this message translates to:
-  /// **'or use your mobile number'**
-  String get orUseMobile;
-
   /// No description provided for @googleFailed.
   ///
   /// In en, this message translates to:
-  /// **'Google sign-in did not work. Try again or use your mobile number.'**
+  /// **'Google sign-in did not work. Please try again.'**
   String get googleFailed;
+
+  /// No description provided for @googleStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Google account'**
+  String get googleStep;
+
+  /// No description provided for @aadhaarStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Aadhaar number (first time only)'**
+  String get aadhaarStep;
+
+  /// No description provided for @googleThenAadhaar.
+  ///
+  /// In en, this message translates to:
+  /// **'Google account ✓  Now confirm your Aadhaar (only this once).'**
+  String get googleThenAadhaar;
+
+  /// No description provided for @signInNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is not set up yet, or the server cannot be reached. Check Settings → Server address.'**
+  String get signInNotReady;
+
+  /// No description provided for @aadhaarDemoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo build: Aadhaar is checked for format only.'**
+  String get aadhaarDemoNote;
 }
 
 class _AppLocalizationsDelegate
