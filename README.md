@@ -6,6 +6,10 @@ AI reads the photo and the text, the system builds a **structured metadata JSON*
 checks it is genuine, assigns a field worker, and closes it with an **"after" photo**. The citizen
 sees every step and can **reopen** it within 7 days.
 
+**Project brief (Civic_AI-by-NagarSeva):**
+
+> Develop a practical AI-powered citizen grievance platform that analyzes text, images, and location to detect civic issues, verify complaints, prevent duplicates, prioritize cases, and assign them to the correct government departments. Include technical architecture, Hugging Face models, datasets, security, workflows, competitor research, and implem
+
 | Phase | What happens | Status |
 |---|---|---|
 | 1. Verify citizen | Mobile OTP + Aadhaar number (with consent) | ✅ Demo mode (OTP on screen, Aadhaar format + checksum) |
