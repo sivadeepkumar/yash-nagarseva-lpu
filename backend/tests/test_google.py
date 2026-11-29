@@ -1,6 +1,5 @@
-"""Citizen Google sign-in: token check, account linking, privacy, and filing a complaint."""
+"""Citizen sign-in: Google account + Aadhaar once. Token check, account linking, privacy, filing a complaint."""
 import dataclasses
-import itertools
 
 import pytest
 from sqlalchemy import select, text
@@ -9,9 +8,8 @@ from app import ai, auth
 from app.db import SessionLocal
 from app.models import Citizen
 from app.routers import citizen as citizen_router
-from helpers import act, detail, fake_groq, make_photo, new_spot, staff
+from helpers import act, detail, fake_groq, google_sign_in, google_token, make_aadhaar, make_photo, new_spot, staff
 
-_sub = itertools.count(100000000000000000001)
 EMAIL = "ravi.kumar.test@gmail.com"
 
 
@@ -20,86 +18,74 @@ def client(app_client):
     return app_client
 
 
-@pytest.fixture
-def google(monkeypatch):
-    """Pretend Google signed these tokens: the token text is looked up in this dict."""
-    tokens: dict[str, dict] = {}
-
-    def fake_verify(credential):
-        if credential not in tokens:
-            raise ValueError("bad token")
-        return tokens[credential]
-
-    monkeypatch.setattr(auth, "verify_google_token", fake_verify)
-    return tokens
-
-
-def google_token(tokens, sub=None, email=EMAIL, verified=True) -> str:
-    sub = sub or str(next(_sub))
-    tok = f"tok-{sub}-{email}-{verified}"
-    tokens[tok] = {"sub": sub, "email": email, "email_verified": verified,
-                   "iss": "https://accounts.google.com", "aud": "test-web-client.apps.googleusercontent.com"}
-    return tok
-
-
-def sign_in(client, tok):
-    return client.post("/api/auth/google", json={"credential": tok})
-
-
 def test_config_shows_client_id(client):
-    assert client.get("/api/auth/config").json()["google_client_id"] == "test-web-client.apps.googleusercontent.com"
+    assert client.get("/api/auth/config").json() == {"google_client_id": "test-web-client.apps.googleusercontent.com"}
+    assert client.get("/api/health").json()["google_sign_in"] is True
 
 
-def test_google_sign_in_creates_and_reuses_one_account(client, google):
-    sub = str(next(_sub))
-    r = sign_in(client, google_token(google, sub))
+def test_first_sign_in_needs_aadhaar_then_google_is_enough(client):
+    sub = "g-first-time"
+    # step 1: Google only -> asked for Aadhaar, nothing saved yet
+    assert google_sign_in(client, google_token(sub, EMAIL)).json() == {"needs_aadhaar": True}
+    with SessionLocal() as db:
+        assert db.scalar(select(Citizen).where(Citizen.google_sub == sub)) is None
+
+    # step 2: same Google token + Aadhaar + consent -> signed in
+    r = google_sign_in(client, google_token(sub, EMAIL), make_aadhaar(501))
     assert r.status_code == 200, r.text
     first = r.json()
-    assert first["sign_in_method"] == "google" and first["verified"] is True
-    assert first["email_masked"] == "ra*************@gmail.com" and first["mobile_masked"] is None
+    assert first["verified"] and first["token"] and first["email_masked"] == "ra*************@gmail.com"
     assert EMAIL not in r.text
 
     me = client.get("/api/me", headers={"Authorization": "Bearer " + first["token"]}).json()
-    assert me["citizen_ref"] == first["citizen_ref"] and me["contact_masked"] == first["email_masked"]
+    assert me["citizen_ref"] == first["citizen_ref"] and me["email_masked"] == first["email_masked"]
 
-    # same Google account again (even with a new email) -> same citizen, not a second account
-    again = sign_in(client, google_token(google, sub, email="new.address@gmail.com")).json()
+    # later: Google alone, same citizen (even if the Google email changed)
+    again = google_sign_in(client, google_token(sub, "new.address@gmail.com")).json()
     assert again["citizen_ref"] == first["citizen_ref"] and again["email_masked"] == "ne*********@gmail.com"
 
     with SessionLocal() as db:
         c = db.scalar(select(Citizen).where(Citizen.google_sub == sub))
-        assert c.mobile is None and not c.aadhaar_verified and c.google_verified
-        # the full email is not stored anywhere in the citizens table
+        assert c.aadhaar_verified and c.google_verified and c.aadhaar_vault_token
         row = db.execute(text("SELECT * FROM citizens WHERE google_sub = :s"), {"s": sub}).mappings().one()
-        assert not any("new.address@gmail.com" in str(v) for v in row.values())
+        assert not any(v and ("@gmail.com" in str(v) and "*" not in str(v)) for v in row.values())
+        assert "mobile" not in row
 
 
-def test_bad_tokens_are_refused(client, google, monkeypatch):
-    assert sign_in(client, "not-a-google-token").status_code == 401
-    assert sign_in(client, google_token(google, verified=False)).status_code == 401
-    assert sign_in(client, google_token(google, email="")).status_code == 401
+def test_one_aadhaar_one_google_account(client):
+    aadhaar = make_aadhaar(502)
+    assert google_sign_in(client, google_token("g-owner"), aadhaar).status_code == 200
+    r = google_sign_in(client, google_token("g-someone-else"), aadhaar)
+    assert r.status_code == 409 and "another Google account" in r.json()["detail"]
+
+
+def test_bad_tokens_are_refused(client):
+    assert google_sign_in(client, "not-a-google-token").status_code == 401
+    assert google_sign_in(client, google_token(verified=False), make_aadhaar(503)).status_code == 401
+    assert google_sign_in(client, google_token(email=""), make_aadhaar(503)).status_code == 401
     assert client.post("/api/auth/google", json={}).status_code == 422
 
 
-def test_real_checker_refuses_forged_token(client, monkeypatch):
-    """The real google-auth check (no fake): a made-up token fails even before any network call."""
+def test_real_checker_refuses_forged_token(client, fake_google, monkeypatch):
+    """The real google-auth check (no fake): a made-up token fails, with no network call."""
     from google.oauth2 import id_token
+    monkeypatch.setattr(auth, "verify_google_token", fake_google)
     monkeypatch.setattr(id_token, "_fetch_certs", lambda request, url: {})
     forged = "eyJhbGciOiJSUzI1NiIsImtpZCI6IngifQ.eyJzdWIiOiIxIn0.c2ln"
-    assert sign_in(client, forged).status_code == 401
+    assert google_sign_in(client, forged, make_aadhaar(504)).status_code == 401
 
 
-def test_google_off_without_client_id(client, google, monkeypatch):
+def test_sign_in_off_without_client_id(client, monkeypatch):
     off = dataclasses.replace(auth.settings, google_client_id="")
     monkeypatch.setattr(auth, "settings", off)
     monkeypatch.setattr(citizen_router, "settings", off)
     assert client.get("/api/auth/config").json()["google_client_id"] is None
-    assert sign_in(client, google_token(google)).status_code == 404
+    assert google_sign_in(client, google_token(), make_aadhaar(505)).status_code == 503
 
 
-def test_google_citizen_can_report_and_staff_see_google_badge(client, google, monkeypatch):
+def test_google_citizen_reports_and_staff_see_verified(client, monkeypatch):
     monkeypatch.setattr(ai, "analyze", fake_groq("garbage_pile"))
-    tok = sign_in(client, google_token(google)).json()["token"]
+    tok = google_sign_in(client, google_token(), make_aadhaar(506)).json()["token"]
     h = {"Authorization": "Bearer " + tok}
     spot = new_spot()
     r = client.post("/api/complaints", headers=h,
@@ -108,20 +94,14 @@ def test_google_citizen_can_report_and_staff_see_google_badge(client, google, mo
                     files=[("photos", ("p.jpg", make_photo(), "image/jpeg"))])
     assert r.status_code == 200, r.text
     cid, cit = r.json()["complaint_id"], r.json()["citizen"]
-    assert cit["sign_in_method"] == "google" and cit["google_verified"] is True
-    assert cit["aadhaar_verified"] is False and "aadhaar_vault_token" not in cit
-    assert "google_sub" not in r.text
+    assert cit["google_verified"] is True and cit["aadhaar_verified"] is True
+    assert "aadhaar_vault_token" not in cit and "google_sub" not in r.text and "mobile_masked" not in cit
 
     admin = staff(client.app, "sanitation.admin")
     d = detail(admin, cid)
     assert d["metadata"]["citizen"]["email_masked"].endswith("@gmail.com")
-    # staff actions still reach the citizen (no mobile, so no SMS; must not crash)
+    assert "aadhaar_vault_token" not in d["metadata"]["citizen"]
+    # staff actions still reach the citizen (push/in-app only; no SMS)
     assert act(admin, cid, "reject", reason="Not a civic problem, this is private land").status_code == 200
     timeline = client.get(f"/api/complaints/{cid}", headers=h).json()
     assert timeline["status"] == "REJECTED" and timeline["rejection_reason"]
-
-
-def test_mobile_citizens_unchanged(client):
-    from helpers import Citizen as MobileCitizen
-    me = client.get("/api/me", headers=MobileCitizen(client).h).json()
-    assert me["sign_in_method"] == "mobile" and me["mobile_masked"].startswith("+91-")

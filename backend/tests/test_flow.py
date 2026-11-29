@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 from app import ai, storage  # noqa: E402
 from app.auth import verhoeff_check_digit, verhoeff_valid  # noqa: E402
 from app.config import settings  # noqa: E402
+from helpers import google_sign_in, google_token  # noqa: E402
 
 BASE_LAT, BASE_LNG = 17.4401, 78.3489
 
@@ -49,12 +50,9 @@ def client(app_client):
     return app_client
 
 
-def login(client, mobile, aadhaar=None, consent=True):
-    r = client.post("/api/auth/request-otp", json={"mobile": mobile})
-    assert r.status_code == 200, r.text
-    otp = r.json()["demo_otp"]
-    r = client.post("/api/auth/verify", json={"mobile": mobile, "otp": otp, "aadhaar": aadhaar, "consent": consent})
-    return r
+def login(client, who, aadhaar=None, consent=True):
+    """Google sign-in for Google account `who`, with Aadhaar the first time."""
+    return google_sign_in(client, google_token(sub=f"flow-{who}"), aadhaar, consent)
 
 
 def submit(client, token, desc, lat, lng, photo_seed):
@@ -73,17 +71,24 @@ def test_verhoeff():
 
 
 def test_phase1_rules(client):
-    assert login(client, "9876500001", "123412341234").status_code == 400          # bad checksum
-    assert login(client, "9876500001", make_aadhaar(1), consent=False).status_code == 400
-    r = login(client, "9876500001", make_aadhaar(1))
-    assert r.status_code == 200 and r.json()["verified"]
-    # same Aadhaar on a different mobile is refused
-    assert login(client, "9876500002", make_aadhaar(1)).status_code == 409
-    # returning user: OTP only
-    assert login(client, "9876500001", None).status_code == 200
-    # wrong OTP
-    client.post("/api/auth/request-otp", json={"mobile": "9876500001"})
-    assert client.post("/api/auth/verify", json={"mobile": "9876500001", "otp": "000000"}).status_code in (400,)
+    # first Google sign-in: no session yet, Aadhaar is asked for
+    r = login(client, "a")
+    assert r.status_code == 200 and r.json() == {"needs_aadhaar": True}
+    assert login(client, "a", "123412341234").status_code == 400          # bad checksum
+    assert login(client, "a", make_aadhaar(1), consent=False).status_code == 400
+    r = login(client, "a", make_aadhaar(1))
+    assert r.status_code == 200 and r.json()["verified"] and r.json()["token"]
+    # same Aadhaar on a different Google account is refused
+    assert login(client, "b", make_aadhaar(1)).status_code == 409
+    # returning citizen: Google only, no Aadhaar
+    r = login(client, "a")
+    assert r.status_code == 200 and r.json()["token"] and not r.json()["needs_aadhaar"]
+    # not a Google token / Google email not verified
+    assert google_sign_in(client, "made-up-token").status_code == 401
+    assert google_sign_in(client, google_token(verified=False), make_aadhaar(2)).status_code == 401
+    # the phone number / OTP sign-in is gone
+    assert client.post("/api/auth/request-otp", json={"mobile": "9876500001"}).status_code in (404, 405)
+    assert client.post("/api/auth/verify", json={"mobile": "9876500001", "otp": "1"}).status_code in (404, 405)
 
 
 def test_unverified_cannot_submit(client):
@@ -93,7 +98,7 @@ def test_unverified_cannot_submit(client):
 
 
 def test_fallback_goes_to_triage(client):
-    tok = login(client, "9876500003", make_aadhaar(3)).json()["token"]
+    tok = login(client, "c3", make_aadhaar(3)).json()["token"]
     r = submit(client, tok, "Garbage pile near the school gate for a week", *offset(5000), 30)
     assert r.status_code == 200, r.text
     m = r.json()
@@ -111,8 +116,8 @@ def test_fallback_goes_to_triage(client):
 
 
 def test_auto_assign_duplicates_and_isolation(client, monkeypatch):
-    tok = login(client, "9876500004", make_aadhaar(4)).json()["token"]
-    tok2 = login(client, "9876500005", make_aadhaar(5)).json()["token"]
+    tok = login(client, "c4", make_aadhaar(4)).json()["token"]
+    tok2 = login(client, "c5", make_aadhaar(5)).json()["token"]
 
     monkeypatch.setattr(ai, "analyze", fake_groq("garbage_pile"))
     m1 = submit(client, tok, "Garbage dumped at bus stop", *offset(0), 101).json()
@@ -169,7 +174,7 @@ def test_auto_assign_duplicates_and_isolation(client, monkeypatch):
 
 
 def test_non_image_rejected(client):
-    tok = login(client, "9876500006", make_aadhaar(6)).json()["token"]
+    tok = login(client, "c6", make_aadhaar(6)).json()["token"]
     r = client.post("/api/complaints", headers={"Authorization": f"Bearer {tok}"},
                     data={"description": "garbage here", "latitude": str(BASE_LAT), "longitude": str(BASE_LNG)},
                     files=[("photos", ("x.jpg", b"not an image", "image/jpeg"))])

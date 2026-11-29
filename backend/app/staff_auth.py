@@ -1,6 +1,6 @@
 """Staff accounts (Phase 3): password login, httpOnly session cookie, roles.
 
-Separate from citizen login: citizens use a Bearer token from mobile OTP; staff use a cookie.
+Separate from citizen login: citizens use a Bearer token from Google sign-in; staff use a cookie.
 Writes also need the header `X-Requested-With: nagarseva` (a simple CSRF guard on top of SameSite=Strict).
 """
 import hashlib

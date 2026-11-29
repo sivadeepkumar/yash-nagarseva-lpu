@@ -16,63 +16,78 @@
 <main>
   <p class="eyebrow">Citizen sign-in</p>
   <h1>Sign in to <em>report</em></h1>
-  <p class="lead">Use your Google account or your mobile number. It takes one minute, once.</p>
-
-  <div id="googleCard" class="card hidden">
-    <div class="step-label">Quickest way</div>
-    <div id="googleBtn" class="google-btn" aria-live="polite"></div>
-    <p class="hint">We only use your Google account to sign you in. We keep a hidden version of your email (like ra***@gmail.com), never your password.</p>
-    <div id="googleMsg" class="alert hidden"></div>
-  </div>
-  <p id="orLine" class="or-line hidden"><span>or use your mobile number</span></p>
+  <p class="lead">Sign in with your Google account. The first time, we also confirm your Aadhaar. It takes one minute, once.</p>
 
   <div class="card">
-    <div class="step-label"><span class="num">1</span> Mobile number</div>
-    <div class="row">
-      <input id="mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national">
-      <button id="sendOtp" style="flex:0 0 auto">Send OTP</button>
-    </div>
-    <div id="demoOtp" class="alert demo hidden"></div>
+    <div class="step-label"><span class="num">1</span> Your Google account</div>
+    <div id="googleBtn" class="google-btn" aria-live="polite"></div>
+    <p id="googleWho" class="hint hidden"></p>
+    <p class="hint">We only use your Google account to sign you in. We keep a hidden version of your email (like ra***@gmail.com), never your password.</p>
 
-    <div id="otpBlock" class="hidden">
-      <div class="step-label" style="margin-top:18px"><span class="num m">2</span> Enter OTP</div>
-      <input id="otp" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" autocomplete="one-time-code">
-
-      <div id="aadhaarBlock" class="hidden">
-        <div class="step-label" style="margin-top:18px"><span class="num s">3</span> Aadhaar number</div>
-        <input id="aadhaar" type="text" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" autocomplete="off">
-        <p class="hint">Used only to confirm you are a real person. We never show or store your full Aadhaar number.</p>
-        <label class="consent"><input id="consent" type="checkbox"> I agree to verify my Aadhaar for this grievance service.</label>
-      </div>
-
-      <button id="verify" class="full secondary" style="margin-top:18px">Sign in &amp; continue</button>
+    <div id="aadhaarBlock" class="hidden">
+      <div class="step-label" style="margin-top:18px"><span class="num m">2</span> Aadhaar number (first time only)</div>
+      <input id="aadhaar" type="text" inputmode="numeric" maxlength="14" placeholder="XXXX XXXX XXXX" autocomplete="off">
+      <p class="hint">Used only to confirm you are a real person. We never show or store your full Aadhaar number.</p>
+      <label class="consent"><input id="consent" type="checkbox"> I agree to verify my Aadhaar for this grievance service.</label>
+      <button id="finish" class="full secondary" style="margin-top:18px">Confirm &amp; continue</button>
     </div>
     <div id="msg" class="alert hidden"></div>
   </div>
-  <p class="hint">Demo build: OTP is shown on screen and Aadhaar is checked for format only. Real SMS and UIDAI checks will be connected after government approval.</p>
+  <p class="hint">Demo build: Aadhaar is checked for format only. The real UIDAI check will be connected after government approval.</p>
 </main>
 <script src="/assets/app.js"></script>
 <script>
   const $ = id => document.getElementById(id);
   const msg = $("msg");
+  let credential = null;  // the Google ID token, kept in memory only until the Aadhaar step is done
   if (NS.getToken()) NS.api("/api/me").then(() => location.href = "/report").catch(() => {});
 
-  // "Continue with Google": shown only when the server has a Google Client ID (GOOGLE_CLIENT_ID in .env).
-  async function onGoogle(resp) {
-    const gm = $("googleMsg");
-    NS.hide(gm);
-    try {
-      const r = await NS.api("/api/auth/google", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credential: resp.credential }),
-      });
-      NS.setToken(r.token);
-      NS.show(gm, "Signed in ✓  Opening the complaint form…", "ok");
-      setTimeout(() => location.href = "/report", 600);
-    } catch (e) { NS.show(gm, e.message); }
+  $("aadhaar").addEventListener("input", e => {
+    const d = e.target.value.replace(/\D/g, "").slice(0, 12);
+    e.target.value = d.replace(/(\d{4})(?=\d)/g, "$1 ");
+  });
+
+  async function signIn(extra = {}) {
+    const r = await NS.api("/api/auth/google", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential, ...extra }),
+    });
+    if (r.needs_aadhaar) {
+      $("aadhaarBlock").classList.remove("hidden");
+      NS.show($("googleWho"), "Google account ✓  Now confirm your Aadhaar (only this once).", "ok");
+      $("aadhaar").focus();
+      return;
+    }
+    credential = null;
+    NS.setToken(r.token);
+    NS.show(msg, "Signed in ✓  Opening the complaint form…", "ok");
+    setTimeout(() => location.href = "/report", 600);
   }
+
+  async function onGoogle(resp) {
+    NS.hide(msg);
+    credential = resp.credential;
+    try { await signIn(); } catch (e) { NS.show(msg, e.message); }
+  }
+
+  $("finish").onclick = async () => {
+    NS.hide(msg);
+    const aadhaar = $("aadhaar").value.replace(/\D/g, "");
+    if (!credential) return NS.show(msg, "Please continue with Google first.");
+    if (aadhaar.length !== 12) return NS.show(msg, "Aadhaar number must be 12 digits.");
+    if (!$("consent").checked) return NS.show(msg, "Please tick the consent box.");
+    $("finish").disabled = true;
+    try { await signIn({ aadhaar, consent: true }); }
+    catch (e) {
+      // the Google token lasts about an hour; if it ran out, sign in with Google again
+      if (e.status === 401) { credential = null; $("aadhaarBlock").classList.add("hidden"); }
+      NS.show(msg, e.message);
+    }
+    finally { $("finish").disabled = false; }
+  };
+
   NS.api("/api/auth/config").then(cfg => {
-    if (!cfg.google_client_id) return;
+    if (!cfg.google_client_id) return NS.show(msg, "Sign-in is not set up yet. Please try again later.");
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
     s.async = true;
@@ -83,55 +98,9 @@
         logo_alignment: "center", width: Math.min(360, $("googleBtn").clientWidth || 320),
       });
     };
-    s.onerror = () => NS.show($("googleMsg"), "Google sign-in could not load. Use your mobile number instead.");
-    $("googleCard").classList.remove("hidden");
-    $("orLine").classList.remove("hidden");
+    s.onerror = () => NS.show(msg, "Google sign-in could not load. Check your internet connection and reload.");
     document.head.appendChild(s);
-  }).catch(() => {});
-
-  $("aadhaar").addEventListener("input", e => {
-    const d = e.target.value.replace(/\D/g, "").slice(0, 12);
-    e.target.value = d.replace(/(\d{4})(?=\d)/g, "$1 ");
-  });
-
-  $("sendOtp").onclick = async () => {
-    NS.hide(msg);
-    const mobile = $("mobile").value.trim();
-    if (!/^[6-9]\d{9}$/.test(mobile)) return NS.show(msg, "Enter a valid 10-digit mobile number.");
-    $("sendOtp").disabled = true;
-    try {
-      const r = await NS.api("/api/auth/request-otp", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mobile }),
-      });
-      $("otpBlock").classList.remove("hidden");
-      $("aadhaarBlock").classList.toggle("hidden", !r.needs_aadhaar);
-      if (r.demo_otp) NS.show($("demoOtp"), `Demo mode: your OTP is ${r.demo_otp}`, "demo");
-      $("otp").focus();
-      $("sendOtp").textContent = "Resend";
-    } catch (e) { NS.show(msg, e.message); }
-    finally { setTimeout(() => $("sendOtp").disabled = false, 3000); }
-  };
-
-  $("verify").onclick = async () => {
-    NS.hide(msg);
-    const needsAadhaar = !$("aadhaarBlock").classList.contains("hidden");
-    const body = { mobile: $("mobile").value.trim(), otp: $("otp").value.trim() };
-    if (needsAadhaar) {
-      body.aadhaar = $("aadhaar").value.replace(/\D/g, "");
-      body.consent = $("consent").checked;
-      if (body.aadhaar.length !== 12) return NS.show(msg, "Aadhaar number must be 12 digits.");
-      if (!body.consent) return NS.show(msg, "Please tick the consent box.");
-    }
-    $("verify").disabled = true;
-    try {
-      const r = await NS.api("/api/auth/verify", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      });
-      NS.setToken(r.token);
-      NS.show(msg, "Verified ✓  Opening the complaint form…", "ok");
-      setTimeout(() => location.href = "/report", 600);
-    } catch (e) { NS.show(msg, e.message); $("verify").disabled = false; }
-  };
+  }).catch(e => NS.show(msg, e.message));
 </script>
 </body>
 </html>

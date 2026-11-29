@@ -26,7 +26,7 @@ const TRUST = [
   {
     icon: Fingerprint,
     title: "Your Aadhaar is never stored",
-    body: "Sign in with Google, or with your mobile number and Aadhaar. Aadhaar is used once to confirm you're a real person; staff only ever see “Verified ✓”, never the number.",
+    body: "Sign in with Google and confirm your Aadhaar once. It is used only to check you're a real person; staff only ever see “Verified ✓”, never the number.",
     span: "md:col-span-2",
     visual: (
       <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -251,7 +251,7 @@ export function FinalCta() {
             <h2 className="mt-6 text-balance text-5xl font-semibold leading-[0.98] tracking-[-0.04em] text-ink md:text-7xl">
               Seen something broken? <Serif className="dawn-text pr-1">Tell the city.</Serif>
             </h2>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-slate">It takes a minute. Sign in once with Google or your mobile number. After that, just report.</p>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-slate">It takes a minute. Sign in with Google and confirm your Aadhaar once. After that, just report.</p>
             <div className="mt-10 flex flex-wrap gap-3">
               <PrimaryLink href={LINKS.report}>Report a problem</PrimaryLink>
               <GhostLink href={LINKS.track}>Track my complaint</GhostLink>
@@ -341,7 +341,7 @@ export function Footer() {
       </div>
       <div className="mt-14 flex flex-col justify-between gap-2 border-t border-mist pt-6 text-[13px] text-fog sm:flex-row">
         <span>CivicAI by NagarSeva · Digital governance</span>
-        <span>Demo build: OTP is shown on screen; Aadhaar is checked for format only.</span>
+        <span>Demo build: Aadhaar is checked for format only.</span>
       </div>
     </footer>
   );

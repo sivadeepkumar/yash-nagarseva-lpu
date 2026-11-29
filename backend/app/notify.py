@@ -1,7 +1,6 @@
 """Messages to citizens and field workers.
 
-SMS (demo): the text is written to the log with the mobile masked. To send real SMS, call a provider
-(MSG91, Twilio, ...) in `send_sms`. In India the sender ID and templates must be DLT-registered first.
+Citizens sign in with Google, so we have no phone number: updates go by push and in the app ("My complaints").
 
 Push (mobile app): Firebase Cloud Messaging HTTP v1. Off until PUSH_ENABLED=true, FCM_PROJECT_ID is set and
 the service-account file exists. Pushes are queued on the database session and sent only AFTER the
@@ -46,16 +45,8 @@ def push_ready() -> bool:
 
 
 # ---------------------------------------------------------------- public helpers
-def send_sms(citizen: Citizen, text: str) -> None:
-    # Plug a real SMS provider in here. Never log the full mobile number.
-    if not citizen.mobile:  # Google sign-in citizens: push and in-app updates only
-        return
-    log.info("SMS (demo, not sent) to %s: %s", citizen.mobile_masked, text)
-
-
 def tell_citizen(citizen: Citizen, complaint_id: str, status: str, text: str) -> None:
-    """SMS (logged) + push to the citizen's phones, after commit."""
-    send_sms(citizen, f"{complaint_id}: {text}")
+    """Push to the citizen's phones, after commit. `text` is kept for a future e-mail/in-app channel."""
     _queue(object_session(citizen), "citizen", citizen.id, complaint_id, status)
 
 

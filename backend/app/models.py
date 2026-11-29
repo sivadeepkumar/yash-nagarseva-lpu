@@ -18,16 +18,12 @@ class Citizen(Base):
     __tablename__ = "citizens"
     id: Mapped[int] = mapped_column(primary_key=True)
     citizen_ref: Mapped[str] = mapped_column(String(20), unique=True, index=True)
-    # Mobile + Aadhaar citizens have a mobile; Google citizens may not.
-    mobile: Mapped[str | None] = mapped_column(String(15), unique=True, index=True, nullable=True)
-    mobile_masked: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    mobile_otp_verified: Mapped[bool] = mapped_column(Boolean, default=False)
-    aadhaar_verified: Mapped[bool] = mapped_column(Boolean, default=False)
-    aadhaar_vault_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    # Google sign-in: the account's stable id ("sub") and a masked email. The full email is not stored.
-    sign_in_method: Mapped[str] = mapped_column(String(10), default="mobile", server_default="mobile")  # mobile | google
+    # Sign-in = Google account + Aadhaar (once). Only Google's stable account id ("sub") and a masked email are
+    # kept; never the full email. Aadhaar lives only as an HMAC in the vault.
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     email_masked: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    aadhaar_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    aadhaar_vault_token: Mapped[str | None] = mapped_column(String(40), nullable=True)
     google_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -42,17 +38,6 @@ class AadhaarVault(Base):
     __tablename__ = "aadhaar_vault"
     token: Mapped[str] = mapped_column(String(40), primary_key=True)
     aadhaar_hmac: Mapped[str] = mapped_column(String(64), unique=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-
-
-class OtpChallenge(Base):
-    __tablename__ = "otp_challenges"
-    id: Mapped[int] = mapped_column(primary_key=True)
-    mobile: Mapped[str] = mapped_column(String(15), index=True)
-    otp_hash: Mapped[str] = mapped_column(String(64))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    attempts: Mapped[int] = mapped_column(Integer, default=0)
-    used: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

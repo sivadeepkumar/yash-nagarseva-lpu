@@ -32,13 +32,9 @@ class Settings:
     max_images: int = int(os.getenv("MAX_IMAGES", "3"))
     max_image_mb: float = float(os.getenv("MAX_IMAGE_MB", "8"))
 
-    # Phase 1 (demo mode)
-    otp_demo_mode: bool = _bool("OTP_DEMO_MODE", True)
-    otp_ttl_s: int = int(os.getenv("OTP_TTL_S", "300"))
-    otp_max_attempts: int = int(os.getenv("OTP_MAX_ATTEMPTS", "5"))
-    otp_max_per_hour: int = int(os.getenv("OTP_MAX_PER_HOUR", "5"))
+    # Phase 1: citizen sign-in (Google + Aadhaar; Aadhaar checked for format only in this demo)
     session_ttl_h: int = int(os.getenv("SESSION_TTL_H", "24"))
-    # Secret used to hash OTPs and Aadhaar numbers. MUST be changed in production.
+    # Secret used to hash Aadhaar numbers. MUST be changed in production.
     app_secret: str = os.getenv("APP_SECRET", "change-me-in-production")
 
     # Photo storage: "s3" (MinIO or any S3-compatible server) or "local" (images/ folder)
@@ -68,8 +64,8 @@ class Settings:
     cors_origins: str = os.getenv("CORS_ORIGINS", "")  # only for previewing the app in a browser; phones don't need it
     max_capture_gps_age_s: int = int(os.getenv("MAX_CAPTURE_GPS_AGE_S", "120"))
 
-    # Google sign-in for citizens: the OAuth "Web application" Client ID from Google Cloud Console.
-    # Empty = the "Continue with Google" button is hidden and /api/auth/google is off.
+    # Google sign-in for citizens (the only way citizens sign in): the OAuth "Web application" Client ID
+    # from Google Cloud Console. Empty = citizens cannot sign in (the page says sign-in is not set up yet).
     google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 
     # Department API keys for integrations: "SANITATION=key1,ROADS=key2"

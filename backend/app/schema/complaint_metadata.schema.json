@@ -25,25 +25,15 @@
       "format": "date-time"
     },
     "citizen": {
-      "description": "Phase 1 result: how the citizen signed in (mobile OTP + Aadhaar, or Google). Full Aadhaar number and full email are NEVER stored here.",
+      "description": "Phase 1 result: Google account + Aadhaar. Full Aadhaar number and full email are NEVER stored here (Aadhaar lives only in the Aadhaar Data Vault).",
       "type": "object",
       "required": [
         "citizen_ref",
-        "mobile_otp_verified",
         "aadhaar_verified"
       ],
       "properties": {
         "citizen_ref": {
           "type": "string"
-        },
-        "mobile_masked": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "mobile_otp_verified": {
-          "type": "boolean"
         },
         "aadhaar_verified": {
           "type": "boolean"
@@ -54,12 +44,6 @@
             "null"
           ],
           "description": "Reference token issued by the Aadhaar Data Vault"
-        },
-        "sign_in_method": {
-          "enum": [
-            "mobile",
-            "google"
-          ]
         },
         "email_masked": {
           "type": [

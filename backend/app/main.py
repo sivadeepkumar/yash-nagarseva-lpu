@@ -67,7 +67,7 @@ async def security_headers(request: Request, call_next):
 @app.get("/api/health")
 def health():
     return {"ok": True, "ai": "groq" if settings.groq_api_key else "keyword_fallback",
-            "model": settings.groq_model, "otp_demo_mode": settings.otp_demo_mode,
+            "model": settings.groq_model, "google_sign_in": bool(settings.google_client_id),
             "storage": settings.storage_backend, "push": push_ready()}
 
 

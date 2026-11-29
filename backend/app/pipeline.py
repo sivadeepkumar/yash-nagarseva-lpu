@@ -298,13 +298,10 @@ def _process(db, citizen, description, lat, lng, accuracy_m, landmark, saved: li
         "created_at": datetime.now(timezone.utc).isoformat(),
         "citizen": {
             "citizen_ref": citizen.citizen_ref,
-            "mobile_masked": citizen.mobile_masked,
-            "mobile_otp_verified": citizen.mobile_otp_verified,
-            "aadhaar_verified": citizen.aadhaar_verified,
-            "aadhaar_vault_token": citizen.aadhaar_vault_token,
-            "sign_in_method": citizen.sign_in_method,
             "email_masked": citizen.email_masked,
             "google_verified": citizen.google_verified,
+            "aadhaar_verified": citizen.aadhaar_verified,
+            "aadhaar_vault_token": citizen.aadhaar_vault_token,
         },
         "complaint": {
             "description": description,

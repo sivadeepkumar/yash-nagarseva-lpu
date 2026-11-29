@@ -10,7 +10,7 @@ const STEPS = [
     no: "01",
     title: "Report",
     lead: "Three things, one minute.",
-    body: "Say what's wrong in any language, or tap the mic and speak. Add one to three photos and drop a pin. Sign in once with Google or your mobile number and you're done.",
+    body: "Say what's wrong in any language, or tap the mic and speak. Add one to three photos and drop a pin. Sign in with Google, confirm your Aadhaar once, and you're done.",
     screen: <ReportScreen />,
   },
   {

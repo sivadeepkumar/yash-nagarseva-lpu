@@ -217,7 +217,7 @@ function renderDetail() {
     <p class="hint">AI only helps. You decide if the complaint is genuine.</p>
 
     <h3>Citizen</h3>
-    <p style="margin:0"><span class="badge">${cit.aadhaar_verified ? "Verified ✓ (OTP + Aadhaar)" : "Google account ✓ (no Aadhaar check)"}</span> ${E(cit.citizen_ref)} · ${E(cit.mobile_masked || cit.email_masked || "")}</p>
+    <p style="margin:0"><span class="badge">${cit.aadhaar_verified ? (cit.google_verified ? "Verified ✓ (Google + Aadhaar)" : "Verified ✓ (OTP + Aadhaar)") : "Not verified"}</span> ${E(cit.citizen_ref)} · ${E(cit.email_masked || cit.mobile_masked || "")}</p>
 
     ${actionsHtml(d)}
 

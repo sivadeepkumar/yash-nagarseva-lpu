@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 from app.auth import verhoeff_check_digit
 
 PASSWORD = "test-pass-123"   # DEMO_STAFF_PASSWORD in conftest.py
-_mobile = iter(range(9100000000, 9199999999))
+_google_sub = iter(range(100000000000000000001, 100000000000000999999))
 _aadhaar_seed = iter(range(10_000, 99_999))
 _photo_seed = iter(range(5_000, 99_999))
 _spot = iter(range(1, 10_000))
@@ -18,6 +18,18 @@ def make_aadhaar(seed: int) -> str:
     rnd = random.Random(seed)
     body = str(rnd.randint(2, 9)) + "".join(str(rnd.randint(0, 9)) for _ in range(10))
     return body + verhoeff_check_digit(body)
+
+
+def google_token(sub: str | None = None, email: str = "citizen.test@gmail.com", verified: bool = True) -> str:
+    """A token the fake Google checker in conftest.py accepts."""
+    return f"test-google|{sub or next(_google_sub)}|{email}|{1 if verified else 0}"
+
+
+def google_sign_in(client: TestClient, token: str, aadhaar: str | None = None, consent: bool = True):
+    body = {"credential": token}
+    if aadhaar is not None:
+        body.update(aadhaar=aadhaar, consent=consent)
+    return client.post("/api/auth/google", json=body)
 
 
 def make_photo(seed: int | None = None) -> bytes:
@@ -55,11 +67,8 @@ def fake_groq(category: str, confidence=0.9, severity="MEDIUM"):
 class Citizen:
     def __init__(self, client: TestClient):
         self.client = client
-        mobile = str(next(_mobile))
-        otp = client.post("/api/auth/request-otp", json={"mobile": mobile}).json()["demo_otp"]
-        r = client.post("/api/auth/verify", json={"mobile": mobile, "otp": otp,
-                                                  "aadhaar": make_aadhaar(next(_aadhaar_seed)), "consent": True})
-        assert r.status_code == 200, r.text
+        r = google_sign_in(client, google_token(), make_aadhaar(next(_aadhaar_seed)))
+        assert r.status_code == 200 and r.json()["token"], r.text
         self.h = {"Authorization": "Bearer " + r.json()["token"]}
         self.photos: dict[str, bytes] = {}
 

@@ -1,11 +1,10 @@
-"""Phase 1: citizen sign-in. Two ways, either is enough to report a problem:
-  1. mobile OTP + Aadhaar (DEMO MODE, below), or
-  2. Google sign-in (`google_login`): the browser/app gets a Google ID token, we check it with Google's keys.
+"""Phase 1: citizen sign-in = Google account + Aadhaar (once).
 
-Demo mode: the OTP is returned in the API response instead of being sent by SMS,
-and Aadhaar is checked only for format + Verhoeff checksum. Real UIDAI Aadhaar
-authentication needs government approval and a licensed AUA/KUA; plug it in at
-`verify_aadhaar_with_uidai()`.
+1. The browser/app gets a Google ID token ("Continue with Google"); we check it with Google's keys.
+2. The first time, the citizen also gives their Aadhaar number with consent. Aadhaar is checked for format +
+   Verhoeff checksum only (DEMO); plug real UIDAI authentication in at `verify_aadhaar_with_uidai()`.
+   One Aadhaar = one Google account. After that, Google alone signs them in.
+There is no phone number / OTP step.
 """
 import hashlib
 import hmac
@@ -14,14 +13,12 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, Header, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_db
-from .models import AadhaarVault, Citizen, OtpChallenge, SessionToken
-
-MOBILE_RE = re.compile(r"^[6-9]\d{9}$")
+from .models import AadhaarVault, Citizen, SessionToken
 
 # --- Verhoeff checksum (used by Aadhaar) ---
 _D = [
@@ -64,91 +61,13 @@ def aadhaar_format_ok(aadhaar: str) -> bool:
     return bool(re.fullmatch(r"[2-9]\d{11}", aadhaar)) and verhoeff_valid(aadhaar)
 
 
-def verify_aadhaar_with_uidai(aadhaar: str, mobile: str) -> bool:
+def verify_aadhaar_with_uidai(aadhaar: str) -> bool:
     """Plug real UIDAI authentication (via an approved AUA/KUA) here. Demo: always True."""
     return True
 
 
 def _hmac(value: str) -> str:
     return hmac.new(settings.app_secret.encode(), value.encode(), hashlib.sha256).hexdigest()
-
-
-def mask_mobile(m: str) -> str:
-    return f"+91-{m[:2]}XXXXX{m[-3:]}"
-
-
-# --- OTP ---
-def create_otp(db: Session, mobile: str) -> str:
-    if not MOBILE_RE.match(mobile):
-        raise HTTPException(400, "Enter a valid 10-digit Indian mobile number.")
-    hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-    recent = db.scalar(
-        select(func.count()).select_from(OtpChallenge)
-        .where(OtpChallenge.mobile == mobile, OtpChallenge.created_at > hour_ago)
-    )
-    if recent >= settings.otp_max_per_hour:
-        raise HTTPException(429, "Too many OTP requests. Try again in an hour.")
-    otp = f"{secrets.randbelow(10**6):06d}"
-    db.add(OtpChallenge(
-        mobile=mobile, otp_hash=_hmac(mobile + otp),
-        expires_at=datetime.now(timezone.utc) + timedelta(seconds=settings.otp_ttl_s),
-    ))
-    db.commit()
-    # Real mode: send `otp` via an SMS provider here.
-    return otp
-
-
-def check_otp(db: Session, mobile: str, otp: str) -> None:
-    ch = db.scalar(
-        select(OtpChallenge).where(OtpChallenge.mobile == mobile, OtpChallenge.used.is_(False))
-        .order_by(OtpChallenge.created_at.desc()).limit(1)
-    )
-    if not ch or ch.expires_at < datetime.now(timezone.utc):
-        raise HTTPException(400, "OTP expired. Request a new one.")
-    if ch.attempts >= settings.otp_max_attempts:
-        raise HTTPException(429, "Too many wrong attempts. Request a new OTP.")
-    if not hmac.compare_digest(ch.otp_hash, _hmac(mobile + (otp or "").strip())):
-        ch.attempts += 1
-        db.commit()
-        raise HTTPException(400, "Wrong OTP.")
-    ch.used = True
-    db.commit()
-
-
-def register_or_login(db: Session, mobile: str, aadhaar_raw: str | None, consent: bool) -> Citizen:
-    citizen = db.scalar(select(Citizen).where(Citizen.mobile == mobile))
-    if citizen and citizen.aadhaar_verified:
-        return citizen  # returning user: mobile OTP is enough
-
-    aadhaar = normalize_aadhaar(aadhaar_raw or "")
-    if not consent:
-        raise HTTPException(400, "Consent for Aadhaar verification is required.")
-    if not aadhaar_format_ok(aadhaar):
-        raise HTTPException(400, "Aadhaar number is not valid. Check the 12 digits.")
-    if not verify_aadhaar_with_uidai(aadhaar, mobile):
-        raise HTTPException(400, "Aadhaar verification failed.")
-
-    digest = _hmac("aadhaar:" + aadhaar)
-    vault = db.scalar(select(AadhaarVault).where(AadhaarVault.aadhaar_hmac == digest))
-    if vault:
-        owner = db.scalar(select(Citizen).where(Citizen.aadhaar_vault_token == vault.token))
-        if owner and owner.mobile != mobile:
-            raise HTTPException(409, "This Aadhaar is already linked to another mobile number.")
-    else:
-        vault = AadhaarVault(token="adv_" + secrets.token_hex(8), aadhaar_hmac=digest)
-        db.add(vault)
-        db.flush()
-
-    if not citizen:
-        citizen = Citizen(mobile=mobile, mobile_masked=mask_mobile(mobile), citizen_ref="TEMP")
-        db.add(citizen)
-        db.flush()
-        citizen.citizen_ref = f"CIT-{citizen.id:05d}"
-    citizen.mobile_otp_verified = True
-    citizen.aadhaar_verified = True
-    citizen.aadhaar_vault_token = vault.token
-    db.commit()
-    return citizen
 
 
 # --- Google sign-in ---
@@ -171,9 +90,9 @@ def verify_google_token(credential: str) -> dict:
     return id_token.verify_oauth2_token(credential, _google_http, settings.google_client_id)
 
 
-def google_login(db: Session, credential: str) -> Citizen:
+def _google_claims(credential: str) -> tuple[str, str]:
     if not settings.google_client_id:
-        raise HTTPException(404, "Google sign-in is not switched on.")
+        raise HTTPException(503, "Sign-in is not set up yet. Please try again later.")
     try:
         claims = verify_google_token((credential or "").strip())
     except ValueError:
@@ -181,25 +100,54 @@ def google_login(db: Session, credential: str) -> Citizen:
     sub, email = str(claims.get("sub") or ""), str(claims.get("email") or "")
     if not sub or not email or claims.get("email_verified") is not True:
         raise HTTPException(401, "Your Google account email is not verified.")
+    return sub, email
 
+
+def google_login(db: Session, credential: str, aadhaar_raw: str | None, consent: bool) -> Citizen | None:
+    """Returns the signed-in citizen, or None when this Google account still needs its Aadhaar step."""
+    sub, email = _google_claims(credential)
     citizen = db.scalar(select(Citizen).where(Citizen.google_sub == sub))
+    if citizen and citizen.aadhaar_verified:
+        citizen.email_masked = mask_email(email)  # returning citizen: Google is enough
+        db.commit()
+        return citizen
+    if not aadhaar_raw:
+        return None
+
+    aadhaar = normalize_aadhaar(aadhaar_raw)
+    if not consent:
+        raise HTTPException(400, "Consent for Aadhaar verification is required.")
+    if not aadhaar_format_ok(aadhaar):
+        raise HTTPException(400, "Aadhaar number is not valid. Check the 12 digits.")
+    if not verify_aadhaar_with_uidai(aadhaar):
+        raise HTTPException(400, "Aadhaar verification failed.")
+
+    digest = _hmac("aadhaar:" + aadhaar)
+    vault = db.scalar(select(AadhaarVault).where(AadhaarVault.aadhaar_hmac == digest))
+    if vault:
+        owner = db.scalar(select(Citizen).where(Citizen.aadhaar_vault_token == vault.token))
+        if owner and owner.google_sub != sub:
+            raise HTTPException(409, "This Aadhaar is already linked to another Google account.")
+    else:
+        vault = AadhaarVault(token="adv_" + secrets.token_hex(8), aadhaar_hmac=digest)
+        db.add(vault)
+        db.flush()
+
     if not citizen:
-        citizen = Citizen(citizen_ref="TEMP", sign_in_method="google", google_sub=sub)
+        citizen = Citizen(citizen_ref="TEMP", google_sub=sub)
         db.add(citizen)
         db.flush()
         citizen.citizen_ref = f"CIT-{citizen.id:05d}"
     citizen.google_verified = True
     citizen.email_masked = mask_email(email)  # the full email is never stored
+    citizen.aadhaar_verified = True
+    citizen.aadhaar_vault_token = vault.token
     db.commit()
     return citizen
 
 
 def is_verified(citizen: Citizen) -> bool:
-    return bool((citizen.mobile_otp_verified and citizen.aadhaar_verified) or citizen.google_verified)
-
-
-def contact_masked(citizen: Citizen) -> str:
-    return citizen.mobile_masked or citizen.email_masked or ""
+    return bool(citizen.google_verified and citizen.aadhaar_verified)
 
 
 def create_session(db: Session, citizen: Citizen) -> str:

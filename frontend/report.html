@@ -73,7 +73,7 @@
   let files = [], caps = [], lat = null, lng = null, acc = null, marker = null;
   const MAX_PHOTOS = 3;
 
-  NS.requireLogin().then(me => { if (me) $("who").textContent = "Signed in ✓ " + (me.contact_masked || me.mobile_masked || ""); });
+  NS.requireLogin().then(me => { if (me) $("who").textContent = "Signed in ✓ " + (me.email_masked || ""); });
 
   // --- Map (OpenStreetMap) ---
   const hasMap = typeof L !== "undefined";
