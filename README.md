@@ -12,12 +12,12 @@ sees every step and can **reopen** it within 7 days.
 
 | Phase | What happens | Status |
 |---|---|---|
-| 1. Sign in citizen | **Continue with Google**, or mobile OTP + Aadhaar number (with consent) | ✅ Google: real (needs a Client ID). OTP/Aadhaar: demo mode (OTP on screen, Aadhaar format + checksum) |
+| 1. Sign in citizen | **Continue with Google**, then Aadhaar number with consent (first time only). No phone number | ✅ Google: real. Aadhaar: demo mode (format + checksum) |
 | 2. AI + metadata | Groq vision model reads photo + text → category, department, severity, photo checks → JSON saved in PostgreSQL, photo saved in MinIO | ✅ |
 | 2. Duplicates | Same category **and** within 100 m **and** original still open → linked, no new alert | ✅ |
 | 3. Department portal | Review → genuine / not genuine → assign worker → start → resolve with after photo | ✅ |
 | 3. Triage desk | Officer sends unclear complaints to the right department; approves transfers | ✅ |
-| 3. Citizen updates | Timeline, rejection reason, after photo, reopen within 7 days | ✅ (in-app; SMS goes to the log) |
+| 3. Citizen updates | Timeline, rejection reason, after photo, reopen within 7 days | ✅ (in the app and by push; no SMS) |
 | + Central dashboard | Totals, open vs overdue per department, hotspot map, reopen rate, average fix time | ✅ |
 | + Mobile app (Flutter) | Citizens report + track; field workers do their jobs, offline too; English/Hindi/Telugu | ✅ Android test APK; iOS needs Xcode |
 
@@ -71,7 +71,7 @@ change the address in the app (**Settings → Server address**) or rebuild with 
 Useful commands:
 
 ```bash
-docker compose logs -f api        # watch the app (SMS messages appear here in demo mode)
+docker compose logs -f api        # watch the app
 docker compose down               # stop (data is kept)
 docker compose down -v            # stop and DELETE the database (photos in ./images stay)
 ```
@@ -103,9 +103,9 @@ docker compose exec api python /app/scripts/create_staff.py --deactivate ravi.k
 
 ## 3. Try the whole flow
 
-1. **Citizen, sign in:** open http://localhost:8000 → *Report a problem*. Either **Continue with Google** (shown once
-   `GOOGLE_CLIENT_ID` is set, see [Google sign-in](#6b-google-sign-in-optional)), or enter a mobile (starts with 6-9);
-   the OTP is shown on screen. Enter a 12-digit Aadhaar that passes the checksum. To get a test number:
+1. **Citizen, sign in:** open http://localhost:8000 → *Report a problem* → **Continue with Google** (needs
+   `GOOGLE_CLIENT_ID`, see [Google sign-in](#6b-google-sign-in-required)). The first time, enter a 12-digit Aadhaar
+   that passes the checksum and tick consent; after that Google alone is enough. To get a test number:
    `docker compose exec api python -c "from app.auth import verhoeff_check_digit as v; b='73914856201'; print(b+v(b))"`
 2. **Citizen, report:** description + 1-3 photos + location → you get the complaint ID, the department and the metadata JSON.
 3. **Department admin** (`roads.admin` etc.): open the complaint → photos, map, AI result, photo checks →
@@ -178,7 +178,7 @@ nagarseva/
 │   ├── app/
 │   │   ├── main.py             # FastAPI app, pages, start-up, hourly auto-close
 │   │   ├── config.py           # settings from environment
-│   │   ├── auth.py             # Phase 1: citizen OTP + Aadhaar (demo), sessions
+│   │   ├── auth.py             # Phase 1: citizen Google sign-in + Aadhaar (demo check), sessions
 │   │   ├── staff_auth.py       # Phase 3: staff login (cookie), roles, demo accounts
 │   │   ├── storage.py          # private photo storage (MinIO / local folder)
 │   │   ├── image_utils.py      # photo validation, hashes, blur/dark, EXIF time + GPS
@@ -186,7 +186,7 @@ nagarseva/
 │   │   ├── pipeline.py         # Phase 2 pipeline
 │   │   ├── workflow.py         # Phase 3 status rules + SLA
 │   │   ├── casework.py         # Phase 3 actions, permissions, views, central summary
-│   │   ├── notify.py           # SMS to citizens (demo: written to the log)
+│   │   ├── notify.py           # push notifications to citizens and workers
 │   │   ├── departments.py      # problem → department rules table
 │   │   ├── models.py           # database tables
 │   │   ├── schema/complaint_metadata.schema.json
@@ -204,11 +204,10 @@ nagarseva/
 |---|---|---|
 | `GROQ_API_KEY` | empty | Groq key. Empty = keyword fallback + triage |
 | `GROQ_MODEL` | `qwen/qwen3.8-27b` | Must accept images (the `openai/gpt-oss-*` models do not) |
-| `APP_SECRET` | change me | Hashes OTPs and Aadhaar numbers |
+| `APP_SECRET` | change me | Hashes Aadhaar numbers |
 | `DB_PASSWORD` | `nagarseva` | Database password |
 | `S3_ACCESS_KEY` / `S3_SECRET_KEY` | — | MinIO login (secret ≥ 8 characters) |
 | `S3_BUCKET` | `grievance-images` | Photo bucket |
-| `OTP_DEMO_MODE` | `true` | Show OTP on screen (no SMS) |
 | `DUPLICATE_RADIUS_M` | `100` | Duplicate radius in metres |
 | `AUTO_ASSIGN_MIN_CONFIDENCE` | `0.70` | Below this → Triage Desk |
 | `SLA_HOURS` | `CRITICAL=24,HIGH=48,MEDIUM=72,LOW=168` | Hours to fix |
@@ -217,17 +216,22 @@ nagarseva/
 | `STAFF_COOKIE_SECURE` | `false` | `true` when served over HTTPS |
 | `MAX_IMAGES` / `MAX_IMAGE_MB` | `3` / `8` | Upload limits |
 | `DEPARTMENT_API_KEYS` | demo keys | Integration API keys, `CODE=key,CODE=key` |
-| `GOOGLE_CLIENT_ID` | empty | Google sign-in for citizens (web + app). Empty = button hidden |
+| `GOOGLE_CLIENT_ID` | empty | **Required.** Google sign-in for citizens (web + app). Empty = citizens cannot sign in |
 
-## 6b. Google sign-in (optional)
+## 6b. Google sign-in (required)
 
-Citizens can sign in with their Google account instead of mobile OTP + Aadhaar. We check Google's signed ID token
-on the server and keep only the account id and a masked email (like `ra***@gmail.com`); never the password or the
-full email. Staff see the badge **"Google account ✓ (no Aadhaar check)"** so they know the citizen was not
-Aadhaar-checked. Google-only citizens have no mobile number, so they get updates in the app, not by SMS.
+Citizens sign in only with their Google account, and the first time they also give their Aadhaar number with
+consent (one Aadhaar = one Google account). There is no phone number or OTP. We check Google's signed ID token on
+the server and keep only the account id and a masked email (like `ra***@gmail.com`); never the password or the full
+email. Staff see **"Verified ✓ (Google + Aadhaar)"**. Citizens get updates in the app and by push (no SMS).
 
-One-time setup in [Google Cloud Console](https://console.cloud.google.com/), in the project behind the Firebase
-project `nagarseva-5952b`:
+Already set up (2026-11-29) in the Google Cloud project behind Firebase `nagarseva-5952b`: consent screen *CivicAI
+by NagarSeva* (External, **Testing**), web client "NagarSeva web + app sign-in", Android client "NagarSeva Android
+app", SHA fingerprints in Firebase. **While the app is in Testing, only Google accounts listed under Audience →
+Test users can sign in** (max 100). To let everyone in, add a home page + privacy policy on an `https://` address
+under Branding, then press **Publish app**.
+
+To set it up again in another project:
 
 1. **Google Auth Platform → Branding** (OAuth consent screen): app name *CivicAI by NagarSeva*, your support email,
    audience *External*. While it is in *Testing*, add the Google accounts that may sign in under **Audience → Test
@@ -241,7 +245,8 @@ project `nagarseva-5952b`:
    Client ID from the server, so the APK does not need rebuilding when it changes.
 
 > Google allows its web button only on `http://localhost` or an `https://` address. On a Wi-Fi address such as
-> `http://192.168.1.20:8000` the website shows the mobile-number way only; the phone app works on any address.
+> `http://192.168.1.20:8000` citizens cannot sign in on the website; use the phone app (works on any address)
+> or serve the site over `https://`.
 
 ## 7. Integration API (other systems)
 
@@ -260,7 +265,7 @@ docker compose -f docker-compose.test.yml down -v
 ```
 
 The test stack has its own empty database and MinIO; your real data is never touched.
-The 38 tests cover Phase 1 and 2 (OTP and Aadhaar rules, Google sign-in (token check, one account per Google id, no full email stored), photo storage, AI fallback, auto-assign, 100 m duplicates,
+The 38 tests cover Phase 1 and 2 (Google sign-in + Aadhaar once, one Aadhaar per Google account, forged tokens, no full email stored, phone sign-in gone, photo storage, AI fallback, auto-assign, 100 m duplicates,
 reused photos, department keys) and Phase 3: staff login and lockout, department and field-worker isolation,
 every allowed and blocked status change, optimistic lock, triage reassignment (exactly one alert), transfer
 request → deny → approve, after photo required and checked, reopen window, duplicates following their original,
@@ -279,8 +284,8 @@ docker compose exec api python /app/scripts/load_wards.py /tmp/wards.geojson --c
 - **Aadhaar:** real authentication needs approval under the Aadhaar Authentication for Good Governance Rules,
   a licensed AUA/KUA, voluntary use with consent (keep a non-Aadhaar option), and a UIDAI-compliant Aadhaar
   Data Vault with HSM. This demo stores only an HMAC of the number, never the number itself.
-- **SMS:** plug a provider into `notify.send_sms()` and `auth.create_otp()` (DLT registration needed in India),
-  then set `OTP_DEMO_MODE=false`.
+- **Google sign-in:** publish the consent screen (needs an `https://` home page and privacy policy) so any Google
+  account can sign in, and add your `https://` address to the web client's JavaScript origins.
 - **MinIO image:** official MinIO images are no longer published; this uses Chainguard's free build
   (`cgr.dev/chainguard/minio:latest`, latest tag only). Pin a digest or use a paid image for production.
   On Linux servers, make `./images` writable by the MinIO user: `sudo chown -R 65532 images`.

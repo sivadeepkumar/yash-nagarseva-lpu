@@ -13,7 +13,7 @@ The work is split into 3 phases:
 
 | Phase | Meaning | Status |
 |---|---|---|
-| 1 | Citizen sign-in: **Google** (real) or mobile OTP + Aadhaar number with consent (demo mode) | DONE |
+| 1 | Citizen sign-in: **Google** (real) + Aadhaar number with consent, first time only (demo check). No phone/OTP | DONE |
 | 2 | Complaint (3 fields) → AI analysis → metadata JSON → duplicate check → route to one department inbox | DONE |
 | 3 | Department admin reviews (genuine or not), assigns, resolves with "after" photo, updates status; triage desk; transfers; citizen timeline + reopen | DONE |
 | + | Central monitoring dashboard for senior officials (`/central`) | DONE |
@@ -29,9 +29,10 @@ The work is split into 3 phases:
   `s3://grievance-images/YYYY/MM/IMG-XXXXXXXXXX.jpg` (re-encoded JPEG, EXIF stripped). `STORAGE_BACKEND=local` keeps the
   old `images/YYYY/MM/...` files. Never served publicly; only through endpoints that check who is asking.
 - **Migrations:** Alembic (`backend/migrations`), run automatically by `init_db()` on start-up.
-  `0001_baseline` = schema before Phase 3, `0002_phase3`, `0003_mobile`, `0004_google_signin`. A test checks models == migrations.
-- **Citizen Google sign-in** (2026-11-29, user's decision): Google Identity Services button on `/verify` (script
-  loaded only when `GOOGLE_CLIENT_ID` is set), `google_sign_in` 7.x in the app (`serverClientId` = same web Client ID,
+  `0001_baseline` = schema before Phase 3, `0002_phase3`, `0003_mobile`, `0004_google_signin`, `0005_google_only`
+  (drops phone/OTP). A test checks models == migrations.
+- **Citizen sign-in = Google + Aadhaar once** (2026-11-29, user's decision; phone OTP removed): Google Identity
+  Services button on `/verify`, `google_sign_in` 7.x in the app (`serverClientId` = same web Client ID,
   read from `GET /api/auth/config`). Server checks the ID token with `google-auth` (`auth.verify_google_token`), stores
   `google_sub` + masked email only. No client secret, no redirect flow.
 - **Staff auth:** argon2 password hashes, httpOnly SameSite=Strict cookie `ns_staff` (only its SHA-256 is stored),
@@ -69,7 +70,7 @@ nagarseva/
 │   │   ├── config.py             # Settings (frozen dataclass) from env vars
 │   │   ├── db.py                 # engine, SessionLocal, Base, get_db, init_db (alembic upgrade head)
 │   │   ├── models.py             # all tables (see section 5)
-│   │   ├── auth.py               # Phase 1: citizen OTP, Aadhaar Verhoeff, demo vault, current_citizen
+│   │   ├── auth.py               # Phase 1: citizen Google token check + Aadhaar once, Verhoeff, demo vault, current_citizen
 │   │   ├── staff_auth.py         # Phase 3: staff login/logout, current_staff, require(roles), seed_demo_staff
 │   │   ├── storage.py            # put/get/delete/exists for s3:// (MinIO) and images/ (local) URIs
 │   │   ├── image_utils.py        # process_and_save(): validate, store, sha256, phash, blur, brightness, EXIF
@@ -77,7 +78,7 @@ nagarseva/
 │   │   ├── pipeline.py           # submit_complaint(): Phase 2; citizen_view()
 │   │   ├── workflow.py           # ALLOWED transitions, ACTION_FROM, STATUS_TEXT, SLA deadline, reopen window
 │   │   ├── casework.py           # Phase 3: permissions, every action, list/kpis/detail views, central summary
-│   │   ├── notify.py             # send_sms(): demo = log line with masked mobile
+│   │   ├── notify.py             # push to citizens/workers after commit (no SMS: citizens have no phone number)
 │   │   ├── departments.py        # CATEGORIES -> department, DEPARTMENTS, SEVERITIES, OPEN_STATUSES, ROLES
 │   │   ├── schema/complaint_metadata.schema.json
 │   │   └── routers/
@@ -120,9 +121,8 @@ Make a test Aadhaar number:
 
 | Table | Purpose / key columns |
 |---|---|
-| `citizens` | citizen_ref (CIT-00001), mobile, mobile_masked (both NULL for Google-only citizens), mobile_otp_verified, aadhaar_verified, aadhaar_vault_token, sign_in_method (`mobile`/`google`), google_sub (unique), email_masked, google_verified |
+| `citizens` | citizen_ref (CIT-00001), google_sub (unique), email_masked, google_verified, aadhaar_verified, aadhaar_vault_token |
 | `aadhaar_vault` | DEMO vault: token + HMAC of Aadhaar (never the number). Enforces one Aadhaar ↔ one mobile |
-| `otp_challenges` | mobile, otp_hash (HMAC), expires_at, attempts, used |
 | `sessions` | bearer token → citizen_id, expires_at |
 | `complaints` | complaint_id (GRV-YYYY-MM-NNNNNN from `complaint_seq`), citizen_id, description, category, **department (current owner)**, severity, confidence, latitude, longitude, location (geography POINT), ward, status, routing_status, is_duplicate, master_complaint_id, reporter_count, **metadata (JSONB, attribute name `meta`)**, created_at, updated_at |
 | `complaint_images` | image_id, complaint_pk, path ("images/2026/11/IMG-x.jpg"), sha256, phash, width, height, captured_at, exif_lat, exif_lng |
@@ -171,11 +171,11 @@ complaints with a pending transfer), CENTRAL_ADMIN (read all; only acts on trans
 
 ## 6. Business rules: do not break these
 
-1. **Only signed-in citizens** can file complaints: either mobile OTP + Aadhaar verified (returning users log in with OTP
-   only), **or** a Google account with a verified email (`auth.is_verified`). Changed by the user on 2026-11-29:
-   Google alone is enough, no Aadhaar needed. Staff see which one ("Verified ✓ (OTP + Aadhaar)" vs "Google account ✓").
+1. **Only verified citizens** can file complaints: Google account (verified email) **and** Aadhaar verified
+   (`auth.is_verified`). Aadhaar is asked once, at the first Google sign-in; returning citizens use Google only.
+   One Aadhaar = one Google account. No phone number / OTP (removed by the user on 2026-11-29).
 2. **Aadhaar number is never stored or logged** anywhere except as an HMAC in `aadhaar_vault`. Admins only ever see "Verified ✓". Never return `aadhaar_vault_token` to citizens (see `citizen_view`).
-   For Google citizens store only `google_sub` and `email_masked`, never the full email or tokens; never return `google_sub`.
+   Store only `google_sub` and `email_masked` from Google, never the full email or tokens; never return `google_sub`.
 3. **AI suggests, rules decide, humans confirm.** AI never rejects a complaint. Low confidence (< `AUTO_ASSIGN_MIN_CONFIDENCE`, default 0.70), unclear category, photo/text mismatch, legitimacy RED, or AI unavailable → `NEEDS_TRIAGE`.
 4. **Duplicate rule:** same category AND within `DUPLICATE_RADIUS_M` (100 m) AND original in OPEN_STATUSES. Duplicates link to the master, send **no** new department alert, increase `reporter_count` (severity bumps at 3 and 6).
 5. **One owner department per complaint, always.** Only the owner's inbox is notified. A department can only read its own complaints (enforced server-side, never only in the UI).
@@ -185,12 +185,13 @@ complaints with a pending transfer), CENTRAL_ADMIN (read all; only acts on trans
 
 ## 7. Existing API
 
-Citizen (Bearer token from `/api/auth/verify`):
-- `POST /api/auth/request-otp {mobile}` → `{sent, mobile_masked, needs_aadhaar, demo_otp?}`
-- `POST /api/auth/verify {mobile, otp, aadhaar?, consent}` → `{token, citizen_ref, sign_in_method, mobile_masked, email_masked, contact_masked, verified}`
-- `GET /api/auth/config` → `{google_client_id (null = Google off), otp_demo_mode}`
-- `POST /api/auth/google {credential}` (Google ID token) → same as verify; 401 bad/unverified token, 404 when Google is off
-- `GET /api/me` (same fields as verify, without token)
+Citizen (Bearer token from `/api/auth/google`):
+- `GET /api/auth/config` → `{google_client_id}` (null = sign-in not set up)
+- `POST /api/auth/google {credential, aadhaar?, consent?}` (Google ID token). New citizen without aadhaar →
+  `{needs_aadhaar: true}` (nothing saved); with aadhaar + consent, or a returning citizen →
+  `{token, needs_aadhaar: false, citizen_ref, email_masked, verified}`. 401 bad/unverified token, 400 bad Aadhaar or
+  no consent, 409 Aadhaar linked to another Google account, 503 when `GOOGLE_CLIENT_ID` is empty.
+- `GET /api/me` → `{citizen_ref, email_masked, verified}`
 - `POST /api/complaints` (multipart: description, latitude, longitude, accuracy_m?, landmark?, photos[1..3]) → metadata (citizen view)
 - `GET /api/complaints`, `GET /api/complaints/{id}` → citizen view + `timeline, rejection_reason, resolution_note, after_images, can_reopen, reopen_until, sla_deadline`
 - `POST /api/complaints/{id}/reopen {reason}` (on a duplicate it reopens the master)
@@ -215,7 +216,7 @@ Pages: `/` (landing), `/verify`, `/report`, `/track`, `/staff`, `/admin`, `/cent
 ## 8. Settings (.env)
 
 `GROQ_API_KEY, GROQ_MODEL, GROQ_BASE_URL, GROQ_TIMEOUT_S, APP_SECRET, DB_PASSWORD, DATABASE_URL, IMAGES_DIR, FRONTEND_DIR,
-OTP_DEMO_MODE, OTP_TTL_S, OTP_MAX_ATTEMPTS, OTP_MAX_PER_HOUR, SESSION_TTL_H, DUPLICATE_RADIUS_M,
+SESSION_TTL_H, DUPLICATE_RADIUS_M,
 AUTO_ASSIGN_MIN_CONFIDENCE, REUSED_PHOTO_MAX_HAMMING, AFTER_PHOTO_MAX_HAMMING, MAX_IMAGES, MAX_IMAGE_MB, DEPARTMENT_API_KEYS,
 STORAGE_BACKEND, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET, S3_SECURE, S3_REGION, STAFF_SESSION_TTL_H,
 STAFF_COOKIE_SECURE, STAFF_MAX_FAILED_LOGINS, STAFF_LOCK_MINUTES, SEED_DEMO_STAFF, DEMO_STAFF_PASSWORD, SLA_HOURS, REOPEN_WINDOW_DAYS,
@@ -247,11 +248,13 @@ pair: on time `#2E6DB4`, overdue `#B2472A`. Simple plain-English copy for citize
 ## 10. Status and next steps
 
 Phase 3 and the central dashboard are built and tested (see sections 5 and 7). Decisions made with the user (2026-11-28):
-Groq vision model (not local Hugging Face models), MinIO for photos, in-app citizen updates (SMS only logged), Docker only.
+Groq vision model (not local Hugging Face models), MinIO for photos, in-app citizen updates, Docker only.
+2026-11-29: citizens sign in with Google + Aadhaar once; phone OTP and SMS removed; the 3 old demo citizens deleted.
+Google consent screen is in **Testing** (only listed test users can sign in) until an https home page + privacy
+policy exist and it is published.
 
 Known limits / ideas (ask before starting):
 - CSV export per department (not requested yet).
-- Real SMS provider in `notify.send_sms()` and `auth.create_otp()` (then `OTP_DEMO_MODE=false`).
 - Real UIDAI Aadhaar authentication in `auth.verify_aadhaar_with_uidai()`: needs government approval, licensed AUA/KUA,
   consent, voluntary use with a non-Aadhaar option, and a UIDAI-compliant Aadhaar Data Vault with HSM.
 - Pin the MinIO image by digest for production; on Linux `chown -R 65532 images`.
@@ -261,7 +264,7 @@ Known limits / ideas (ask before starting):
 
 ## 10b. Mobile app (Flutter, `mobile/`)
 
-One app, two modes: **citizen** (sign in with Google or OTP + Aadhaar, report, my complaints, reopen) and **field worker** (token login, my jobs,
+One app, two modes: **citizen** (Google sign-in + Aadhaar once, report, my complaints, reopen) and **field worker** (token login, my jobs,
 start, resolve with after photo, offline queue). Admin/triage/central stay on the web. Decisions (2026-11-28):
 internal testing only (APK + TestFlight later), app id `com.nagarseva.app`, languages en/hi/te, push built but OFF
 now ON (Firebase project `nagarseva-5952b` on the owner's personal Gmail; app config in git-ignored `mobile/push.json`, server key in git-ignored `secrets/firebase-service-account.json`), server address set at build (`--dart-define=API_BASE=...`) and editable
@@ -273,7 +276,7 @@ Backend support added for the app:
   (no CSRF header needed for bearer). `POST /api/staff/logout` accepts bearer too. `POST /api/auth/logout` (citizen).
 - `POST /api/devices` (citizen) and `POST /api/staff/devices` `{token, platform, lang, remove?}` → `device_tokens`
   table (migration `0003_mobile`). One token belongs to whoever logged in last.
-- `notify.tell_citizen()` / `tell_worker()`: SMS log + FCM push queued on the session and sent **after commit**
+- `notify.tell_citizen()` / `tell_worker()`: FCM push queued on the session and sent **after commit**
   (`after_commit` listener, background thread). Push texts in en/hi/te in `notify.TEXTS`. Off unless
   `PUSH_ENABLED=true`, `FCM_PROJECT_ID` set and `secrets/firebase-service-account.json` exists (mounted read-only).
 - `capture_info` form field (JSON list, one per photo: source camera|gallery, latitude, longitude, accuracy_m,
@@ -294,5 +297,5 @@ bump, and shows any other refusal to the worker ("Not sent"). Never weaken the s
 - Ask before: adding a new framework or build step, changing business rules in section 6, deleting data, or changing the Groq model.
 - Small, reviewable commits with clear messages. Run the tests before saying something is done.
 - Never commit `.env` or anything under `images/` except `.gitkeep`.
-- Never print OTPs, tokens, Aadhaar numbers or API keys in logs (the demo OTP in the API response is allowed only when `OTP_DEMO_MODE=true`).
+- Never print tokens (Google ID tokens included), Aadhaar numbers, emails or API keys in logs.
 - Keep copy simple: the users are citizens and municipal staff, not engineers.
